@@ -97,6 +97,7 @@ const theme = createTheme({
         body: { backgroundColor: sky.bg, color: sky.ink, fontWeight: 300, lineHeight: 'normal', letterSpacing: 'normal' },
         a: { color: sky.ink },
         'a:hover': { color: sky.accent },
+        'a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible': { outline: `2px solid ${sky.accent}`, outlineOffset: 3 },
       },
     },
     MuiTypography: {

@@ -14,7 +14,7 @@ export default function WorksPage() {
   return (
     <>
       <PageHeader index="WORKS" title="作品" en="works & pieces">
-        <p style={{ margin: 0 }}>[作品頁介紹：這裡收錄的作品類型、創作的時間與想法]</p>
+        <p style={{ margin: 0 }}>收錄工作室的羊毛氈、點點畫與共同創作，也記下每一次慢慢完成作品的過程。</p>
       </PageHeader>
 
       <Wrap component="section" sx={secPadding}>
@@ -33,8 +33,8 @@ export default function WorksPage() {
               </Typography>
             </Stack>
             <Stack sx={{ gap: 4, alignItems: 'flex-start' }}>
-              <Typography sx={{ color: 'sky.body' }}>[客製說明：可以依照喜好調整的部分、大約的製作時間]</Typography>
-              <LineButton href="/booking#custom">客製化諮詢 <span aria-hidden="true">→</span></LineButton>
+              <Typography sx={{ color: 'sky.body' }}>告訴我們喜歡的顏色、主題與使用情境，工作室會再確認合適的做法、費用與製作時間。</Typography>
+              <LineButton href="/booking">客製化諮詢 <span aria-hidden="true">→</span></LineButton>
             </Stack>
           </Split>
         </Wrap>

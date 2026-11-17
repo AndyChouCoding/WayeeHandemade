@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import InputBase from '@mui/material/InputBase';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -65,34 +64,11 @@ export default function Footer() {
             <Box component="span" sx={{ ...footLinkSx, color: 'sky.muted' }}>{site.account}</Box>
           </Stack>
 
-          {/* Newsletter: visual only for now */}
-          <Stack component="form" sx={{ gap: '14px' }}>
-            <Typography component="label" htmlFor="newsletter-email" variant="idx">NEWSLETTER</Typography>
-            <Typography sx={{ fontSize: 14, lineHeight: 1.9, color: 'sky.body' }}>新作與課程消息，偶爾寄一封。</Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px', borderBottom: 1, borderColor: 'sky.ink' }}>
-              <InputBase
-                id="newsletter-email"
-                type="email"
-                placeholder="email"
-                sx={{ flex: 1, minWidth: 0, minHeight: 46, fontSize: 15, color: 'sky.ink' }}
-              />
-              <Box
-                component="button"
-                type="button"
-                sx={{
-                  minHeight: 46,
-                  border: 0,
-                  bgcolor: 'transparent',
-                  font: 'inherit',
-                  fontSize: 14,
-                  letterSpacing: '.2em',
-                  cursor: 'pointer',
-                  color: 'sky.ink',
-                }}
-              >
-                訂閱 →
-              </Box>
-            </Box>
+          <Stack sx={{ gap: '14px' }}>
+            <Typography variant="idx">BOOKING</Typography>
+            <Typography sx={{ fontSize: 14, lineHeight: 1.9, color: 'sky.body' }}>想體驗手作或詢問作品？歡迎直接預約，也可以私訊工作室。</Typography>
+            <Link href="/booking" sx={{ ...footLinkSx, borderBottom: 1, alignSelf: 'flex-start' }}>查看預約時段 →</Link>
+            <Link href={site.line} sx={footLinkSx}>LINE 私訊 →</Link>
           </Stack>
         </Box>
 
@@ -112,10 +88,9 @@ export default function Footer() {
         >
           <span>© 2026 {site.name} {site.enName}</span>
           <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px 24px', '& a': { color: 'sky.muted', textDecoration: 'underline' } }}>
-            <a href="#">常見問題</a>
-            <a href="#">退換貨說明</a>
-            <a href="#">隱私權政策</a>
-            <a href="/admin">商家後台</a>
+            <Link href="/booking#faq">常見問題</Link>
+            <Link href="/shop#notice">購物須知</Link>
+            <Link href="/admin">商家後台</Link>
           </Box>
         </Box>
       </Wrap>

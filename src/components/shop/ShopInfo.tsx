@@ -8,7 +8,7 @@ import Wrap, { secPadding } from '../Wrap';
 
 export default function ShopInfo() {
   return (
-    <Box component="section" sx={{ bgcolor: 'sky.bgSoft', borderTop: 1, borderColor: 'sky.line' }}>
+    <Box component="section" id="notice" sx={{ bgcolor: 'sky.bgSoft', borderTop: 1, borderColor: 'sky.line', scrollMarginTop: 100 }}>
       <Wrap sx={secPadding}>
         <Split>
           <Stack sx={{ gap: '20px' }}>

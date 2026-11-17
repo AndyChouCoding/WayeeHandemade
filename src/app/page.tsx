@@ -39,8 +39,8 @@ export default async function HomePage() {
             </Typography>
           </Stack>
           <Stack sx={{ gap: '22px', color: 'sky.body', pt: { md: '44px' } }}>
-            <Typography>[關於我：你是誰、怎麼開始手作、「微雨漫作」名字的由來]</Typography>
-            <Typography>[工作室的材料、做法，以及想帶給大家的感覺]</Typography>
+            <Typography>微雨漫作是一間採預約制的手作工作室，陪大人與孩子慢下來，用雙手完成一件有溫度的作品。</Typography>
+            <Typography>從羊毛氈、點點畫到親子共同創作，我們重視每一次選色、觸摸材料與專心創作的過程。</Typography>
             <MoreLink href="/works" sx={{ alignSelf: 'flex-start', mt: 1 }}>看看作品</MoreLink>
           </Stack>
         </Split>

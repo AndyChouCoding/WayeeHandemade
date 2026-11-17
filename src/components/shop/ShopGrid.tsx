@@ -23,7 +23,7 @@ export default function ShopGrid({ products }: { products: Product[] }) {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, minmax(0,1fr))', md: 'repeat(4, minmax(0,1fr))' },
+          gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(2, minmax(0,1fr))', md: 'repeat(4, minmax(0,1fr))' },
           gap: { xs: '28px 16px', sm: '48px 28px' },
         }}
       >
