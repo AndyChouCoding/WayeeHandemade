@@ -9,14 +9,15 @@ import Wrap, { secPadding } from '@/components/Wrap';
 
 export const metadata: Metadata = { title: '預約' };
 
-export default function BookingPage() {
+export default async function BookingPage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
+  const { service } = await searchParams;
   return (
     <>
       <PageHeader index="BOOKING" title="預約" en="make time for your hands">
         <p style={{ margin: 0 }}>選擇喜歡的手作服務與可預約時間，留一段時間給雙手。</p>
       </PageHeader>
 
-      <BookingExperience />
+      <BookingExperience initialServiceId={service} />
 
       {/* FAQ */}
       <Wrap component="section" sx={secPadding}>

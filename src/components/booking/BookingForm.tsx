@@ -18,9 +18,9 @@ const fieldSx = {
 };
 const menuProps = { select: { native: true } } as const;
 
-export default function BookingForm({ catalog }: { catalog: Catalog }) {
+export default function BookingForm({ catalog, preferredServiceId }: { catalog: Catalog; preferredServiceId?: string }) {
   const { tenant, services, staff } = catalog;
-  const [serviceId, setServiceId] = useState(services[0]?.id ?? '');
+  const [serviceId, setServiceId] = useState(services.some((item) => item.id === preferredServiceId) ? preferredServiceId! : services[0]?.id ?? '');
   const [staffId, setStaffId] = useState('');
   const today = localDate(new Date(), tenant.timezone);
   const [date, setDate] = useState(today);
@@ -31,6 +31,7 @@ export default function BookingForm({ catalog }: { catalog: Catalog }) {
   const submitting = useRef(false);
   const [message, setMessage] = useState('');
   const [created, setCreated] = useState<CreatedBooking>();
+  const [copied, setCopied] = useState(false);
   const service = services.find((s) => s.id === serviceId);
   const providers = staff.filter((s) => s.serviceIds.includes(serviceId));
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today && date <= addDays(today, tenant.maxAdvanceDays);
@@ -57,6 +58,7 @@ export default function BookingForm({ catalog }: { catalog: Catalog }) {
     let note: string;
     const name = String(form.get('name') ?? '').trim();
     const email = String(form.get('email') ?? '').trim();
+    const phone = String(form.get('phone') ?? '').trim();
     if (!name) { setMessage('請填寫姓名。'); return; }
     try { note = bookingNote(Number(form.get('people')), String(form.get('message') ?? '')); }
     catch (error) { setMessage((error as Error).message); return; }
@@ -64,7 +66,7 @@ export default function BookingForm({ catalog }: { catalog: Catalog }) {
     setBusy(true); setMessage('');
     try {
       setCreated(await bookingRequest<CreatedBooking>('bookings', {
-        body: { serviceId, staffId: slot.staffId, start: slot.start, customer: { name, email }, note },
+        body: { serviceId, staffId: slot.staffId, start: slot.start, customer: { name, email, ...(phone ? { phone } : {}) }, note },
       }));
     } catch (error) {
       setMessage(errorMessage(error, 'book'));
@@ -72,10 +74,18 @@ export default function BookingForm({ catalog }: { catalog: Catalog }) {
     } finally { setBusy(false); submitting.current = false; }
   }
 
+  async function copyManageToken() {
+    if (!created) return;
+    try { await navigator.clipboard.writeText(created.manageToken); setCopied(true); }
+    catch { setMessage('無法自動複製，請手動選取管理碼。'); }
+  }
+
   if (created) return <Stack spacing={3} role="status">
     <Alert severity="success">{created.booking.status === 'pending' ? '預約已送出，等待工作室確認。' : '預約成功。'}</Alert>
     <BookingSummary booking={created.booking} />
     <TextField label="預約管理碼" value={created.manageToken} slotProps={{ input: { readOnly: true } }} />
+    <LineButton onClick={() => void copyManageToken()}>{copied ? '已複製管理碼' : '複製管理碼'}</LineButton>
+    {message && <Alert severity="warning">{message}</Alert>}
     <Typography>請複製並妥善保存管理碼，離開此頁後不會保留。憑此碼可查詢及取消預約，請勿公開分享。</Typography>
     <Typography variant="body2">多人需求與團體費用仍須由工作室確認。</Typography>
     <LineButton href="/booking/manage">查詢或取消預約</LineButton>
@@ -85,6 +95,7 @@ export default function BookingForm({ catalog }: { catalog: Catalog }) {
   return <Box component="form" onSubmit={submit} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(2,minmax(0,1fr))' }, gap: '32px' }}>
     <TextField variant="standard" label="姓名" name="name" required disabled={busy} autoComplete="name" slotProps={{ htmlInput: { maxLength: 100 } }} sx={fieldSx} />
     <TextField variant="standard" label="Email" name="email" type="email" required disabled={busy} autoComplete="email" slotProps={{ htmlInput: { maxLength: 254 } }} sx={fieldSx} />
+    <TextField variant="standard" label="電話（選填）" name="phone" type="tel" disabled={busy} autoComplete="tel" helperText="可用於遺失管理碼時核對身分；驗證碼仍寄至 Email。" slotProps={{ htmlInput: { maxLength: 30 } }} sx={fieldSx} />
     <TextField variant="standard" select label="預約項目" value={serviceId} disabled={busy} onChange={(e) => { setServiceId(e.target.value); setStaffId(''); setSelected(''); setMessage(''); }} slotProps={menuProps} sx={fieldSx}>
       {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
     </TextField>

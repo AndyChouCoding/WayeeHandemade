@@ -6,6 +6,10 @@ const allowed: Record<string, { method: string; query: string[]; upstream: strin
   bookings: { method: 'POST', query: [], upstream: '/bookings' },
   manage: { method: 'POST', query: [], upstream: '/manage' },
   'manage/cancel': { method: 'POST', query: [], upstream: '/manage/cancel' },
+  'recovery/request': { method: 'POST', query: [], upstream: '/recovery/request' },
+  'recovery/verify': { method: 'POST', query: [], upstream: '/recovery/verify' },
+  'recovery/bookings': { method: 'POST', query: [], upstream: '/recovery/bookings' },
+  'recovery/cancel': { method: 'POST', query: [], upstream: '/recovery/cancel' },
 };
 
 const headers = { 'Cache-Control': 'no-store, private', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };

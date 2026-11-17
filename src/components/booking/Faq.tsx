@@ -9,7 +9,7 @@ import { fonts } from '@/theme/theme';
 
 export default function Faq() {
   return (
-    <Box sx={{ borderBottom: 1, borderColor: 'sky.line' }}>
+    <Box id="faq" sx={{ borderBottom: 1, borderColor: 'sky.line', scrollMarginTop: 100 }}>
       {bookingFaqs.map((item, i) => (
         <Accordion
           key={item.q}

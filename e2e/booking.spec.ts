@@ -101,3 +101,44 @@ test('invalid or expired management code and cancellation cutoff never show stal
   await expect(page.getByText('已超過線上取消期限，請聯絡工作室。')).toBeVisible();
   await expect(page.getByRole('button', { name: '取消預約', exact: true })).toHaveCount(0);
 });
+
+test('lost management code requires email verification before listing and cancelling a booking', async ({ page }) => {
+  const booking = { id: '11111111-1111-4111-8111-111111111111', serviceName: '羊毛氈', staff: staff[0], startLocal: `${date}T10:00`, endLocal: `${date}T11:00`, status: 'confirmed', priceAmount: 800, currency: 'TWD', cancellable: true, cancelDeadlineLocal: `${date}T09:00` };
+  await page.route('**/api/booking/recovery/request', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ name: '測試客人', contactType: 'phone', contact: '0912345678' });
+    await route.fulfill({ json: { challengeId: '22222222-2222-4222-8222-222222222222', expiresInSeconds: 600 } });
+  });
+  await page.route('**/api/booking/recovery/verify', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ challengeId: '22222222-2222-4222-8222-222222222222', code: '123456' });
+    await route.fulfill({ json: { sessionToken: 's'.repeat(43), expiresInSeconds: 900, bookings: [booking] } });
+  });
+  await page.route('**/api/booking/recovery/cancel', async (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({ sessionToken: 's'.repeat(43), bookingId: booking.id });
+    await route.fulfill({ json: { ...booking, status: 'cancelled', cancellable: false } });
+  });
+  await page.goto('/booking/manage');
+  await page.getByRole('button', { name: '找不到管理碼' }).click();
+  await page.getByRole('textbox', { name: '預約姓名' }).fill('測試客人');
+  await page.getByRole('combobox', { name: '核對方式' }).selectOption('phone');
+  await page.getByRole('textbox', { name: 'Email 或電話' }).fill('0912345678');
+  await page.getByRole('button', { name: '寄送驗證碼' }).click();
+  await expect(page.getByText(/若資料吻合/)).toBeVisible();
+  await page.getByRole('textbox', { name: '六位數驗證碼' }).fill('123456');
+  await page.getByRole('button', { name: '驗證並查詢' }).click();
+  await expect(page.getByText('身分驗證成功。')).toBeVisible();
+  await expect(page.getByText('羊毛氈', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+  await page.getByRole('button', { name: '使用管理碼' }).click();
+  await page.getByRole('button', { name: '找不到管理碼' }).click();
+  await expect(page.getByRole('textbox', { name: '預約姓名' })).toBeVisible();
+  await expect(page.getByText('羊毛氈', { exact: true })).toHaveCount(0);
+  await page.getByRole('textbox', { name: '預約姓名' }).fill('測試客人');
+  await page.getByRole('combobox', { name: '核對方式' }).selectOption('phone');
+  await page.getByRole('textbox', { name: 'Email 或電話' }).fill('0912345678');
+  await page.getByRole('button', { name: '寄送驗證碼' }).click();
+  await page.getByRole('textbox', { name: '六位數驗證碼' }).fill('123456');
+  await page.getByRole('button', { name: '驗證並查詢' }).click();
+  await page.getByRole('button', { name: '取消這筆預約' }).click();
+  await page.getByRole('button', { name: '確定取消' }).click();
+  await expect(page.getByText('預約已取消。')).toBeVisible();
+});

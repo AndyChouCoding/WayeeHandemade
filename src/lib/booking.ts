@@ -13,6 +13,8 @@ export type Booking = {
   priceAmount: number; currency: string; cancellable: boolean; cancelDeadlineLocal: string;
 };
 export type CreatedBooking = { booking: Booking; manageToken: string };
+export type RecoveryChallenge = { challengeId: string; expiresInSeconds: number };
+export type RecoveryResult = { sessionToken: string; expiresInSeconds: number; bookings: Booking[] };
 export type Catalog = { tenant: Tenant; services: Service[]; staff: Staff[] };
 
 export class BookingError extends Error {
@@ -34,6 +36,8 @@ export function errorMessage(error: unknown, action: 'read' | 'book' | 'manage' 
     if (error.status === 409) return '這個時段剛被預約，請重新選擇可預約時段。';
     if (error.status === 400) return '資料格式不正確，請檢查姓名、Email 與預約內容。';
     if (error.code === 'NOT_CONFIGURED') return '線上預約尚未設定完成，請聯絡工作室。';
+    if (error.code === 'RECOVERY_CODE_INVALID') return '驗證碼無效或已過期，請重新確認或再次申請。';
+    if (error.code === 'RECOVERY_SESSION_INVALID') return '查詢時效已過，請重新驗證。';
   }
   return action === 'book'
     ? '暫時無法確認送出結果。請先聯絡工作室確認是否已收到預約，避免重複送出。'
@@ -42,7 +46,7 @@ export function errorMessage(error: unknown, action: 'read' | 'book' | 'manage' 
 
 /** No automatic retries: a timed-out mutation may already have succeeded. */
 export async function bookingRequest<T>(path: string, options: { body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const timeout = AbortSignal.timeout(20_000);
+  const timeout = AbortSignal.timeout(options.body === undefined ? 8_000 : 20_000);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   const response = await fetch(`/api/booking/${path}`, {
     method: options.body === undefined ? 'GET' : 'POST',

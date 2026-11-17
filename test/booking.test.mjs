@@ -58,6 +58,16 @@ test('management token remains in JSON body; no upstream cookies or details leak
   assert.deepEqual(await r.json(), { code: 'CANCEL_CUTOFF_PASSED' });
   assert.equal(r.headers.get('set-cookie'), null);
 });
+test('proxy exposes only the fixed recovery endpoints and keeps secrets in JSON bodies', async () => {
+  for (const path of ['recovery/request', 'recovery/verify', 'recovery/bookings', 'recovery/cancel']) {
+    const r = await proxyBooking(request(path, post({ sessionToken: 's'.repeat(43) })), path.split('/'), env, async (url, options) => {
+      assert.equal(String(url), `http://localhost:3000/public/wayee/${path}`);
+      assert.deepEqual(JSON.parse(options.body), { sessionToken: 's'.repeat(43) });
+      return Response.json({ ok: true });
+    });
+    assert.equal(r.status, 200);
+  }
+});
 test('upstream network and invalid JSON fail safely', async () => {
   for (const fetcher of [async () => { throw new Error('secret host'); }, async () => new Response('<html>error</html>')]) {
     const r = await proxyBooking(request('studio'), ['studio'], env, fetcher);

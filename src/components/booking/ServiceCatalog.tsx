@@ -12,7 +12,7 @@ import Split from '../Split';
 import { fonts } from '@/theme/theme';
 import { useCatalog } from './useCatalog';
 
-export function ServiceList({ services, detailed = false }: { services: Service[]; detailed?: boolean }) {
+export function ServiceList({ services, detailed = false, onChoose }: { services: Service[]; detailed?: boolean; onChoose?: (serviceId: string) => void }) {
   if (!services.length) return <Typography role="status">目前沒有開放預約的服務，請稍後再來看看。</Typography>;
   if (detailed) return <Stack spacing={{ xs: 9, sm: 13 }}>{services.map((service, i) => <Box key={service.id} id={service.id} sx={{ scrollMarginTop: 100 }}>
     <Split sx={{ alignItems: 'start', gridTemplateColumns: { md: 'repeat(2, minmax(0,1fr))' } }}>
@@ -26,6 +26,7 @@ export function ServiceList({ services, detailed = false }: { services: Service[
             <Box component="dt" sx={{ letterSpacing: '.2em', color: 'sky.muted' }}>{detail.label}</Box><Box component="dd" sx={{ m: 0 }}>{detail.value}</Box>
           </Box>)}
         </Box>
+        {onChoose && <LineButton href="#form" onClick={() => onChoose(service.id)}>預約這項服務</LineButton>}
       </Stack>
     </Split>
   </Box>)}</Stack>;
