@@ -9,14 +9,14 @@
 | `/` | 首頁：直排標題 Hero、關於、作品、器物、預約、日誌 |
 | `/works` | 作品：分類篩選、作品格狀列表、客製諮詢 |
 | `/shop` | 器物：分類篩選、商品列表、購物須知 |
-| `/shop/[id]` | 商品頁：圖片、規格、數量與加入購物袋 |
+| `/shop/[id]` | 商品頁：圖片、規格與 LINE 詢問入口 |
 | `/booking` | 預約：API 服務資料、老師、可預約時段、建立預約、常見問題 |
-| `/booking/manage` | 憑管理碼查詢與取消預約 |
+| `/booking/manage` | 憑管理碼查詢，或經 Email 驗證後找回並取消預約 |
 | `/admin` | 同源商家後台入口；預約管理為 `/admin#/calendar` |
 | `/journal` | 日誌：精選文章、標籤篩選、文章列表 |
 | `/journal/[slug]` | 文章頁 |
 
-> 購物袋、加入購物袋與電子報訂閱目前**只有外觀**。預約已串接 AndyStudio 公開 API；正式啟用需要設定有效的商家 slug 與後端服務／老師排班。
+> 商品目前為展示與 LINE 詢問，尚未提供購物車或線上付款。預約已串接 AndyStudio 公開 API；正式啟用需要設定有效的商家 slug、寄信服務與後端服務／老師排班。
 
 ## 開發
 
@@ -40,7 +40,7 @@ npm run test:e2e # 受控瀏覽器情境；真實 API 驗收見下方
 src/
 ├── app/            # 路由（App Router）
 ├── components/     # 共用元件；home/ works/ shop/ booking/ journal/ 為各頁專用
-├── data/           # 網站內容（目前為佔位文字）
+├── data/           # 網站內容與商家資訊
 └── theme/          # MUI theme 與字體
 public/images/      # logo 與首頁主視覺
 docs/               # 原始設計稿（參考用）
@@ -48,7 +48,7 @@ docs/               # 原始設計稿（參考用）
 
 ## 修改內容
 
-文案、作品、商品、課程與文章都在 `src/data/`，把 `[ ]` 佔位文字換成正式內容即可：
+靜態文案、作品分類與商家資訊在 `src/data/`；商品、課程與文章主要由 AndyStudio API 提供：
 
 - `site.ts` — 店名、地址、營業時間、社群連結、導覽列
 - `works.ts` — 作品與分類
@@ -89,13 +89,18 @@ STUDIO_ADMIN_URL=http://127.0.0.1:8080
 | `/api/booking/bookings` | `/public/:slug/bookings` | POST |
 | `/api/booking/manage` | `/public/:slug/manage` | POST |
 | `/api/booking/manage/cancel` | `/public/:slug/manage/cancel` | POST |
+| `/api/booking/recovery/request` | `/public/:slug/recovery/request` | POST |
+| `/api/booking/recovery/verify` | `/public/:slug/recovery/verify` | POST |
+| `/api/booking/recovery/bookings` | `/public/:slug/recovery/bookings` | POST |
+| `/api/booking/recovery/cancel` | `/public/:slug/recovery/cancel` | POST |
 
 - 預約時間使用 API 提供的 UTC start，畫面採商家時區；TWD／JPY 為整數元，其他支援幣別以兩位 minor unit 換算。
 - 人數只寫入 note，不會預留團體容量或乘算價格；團體名額與費用須工作室確認。
 - 取得管理碼後請使用者自行保存。管理碼只存在頁面記憶體與 POST body，不寫入網址、localStorage 或 sessionStorage；預約結束後後端拒絕查詢。
+- 遺失管理碼時須輸入姓名與 Email 或電話；後端不透露是否吻合，只把一次性驗證碼寄到預約保存的 Email。短效復原 session 只保留在頁面記憶體。
 - 409 會刷新時段；建立預約不自動重試。網路／伺服器錯誤可能發生在預約已成立之後，畫面會提示先聯絡工作室確認，避免重複預約。
 - 代理限制固定端點與參數，使用 no-store，不轉送 cookie／Authorization 或用戶端任意指定的 IP headers。
-- **目前代理的限流限制**：後端會將此代理視為同一來源 IP。現行後端限制該 IP 對每個商家每小時建立預約 10 次、管理操作 30 次（失敗亦計次）。正式大量使用前需另外規劃可信 ingress 的真實 IP 傳遞與後端 trust proxy 設定；不可直接信任瀏覽器提供的 X-Forwarded-For。本次未修改後端限流。
+- **目前代理的限流限制**：後端會將此代理視為同一來源 IP。現行後端限制該 IP 對每個商家每小時建立預約 10 次、管理操作 30 次、復原操作 60 次（失敗亦計次）；同一聯絡資料另有短時間申請限制。正式大量使用前需另外規劃可信 ingress 的真實 IP 傳遞與後端 trust proxy 設定；不可直接信任瀏覽器提供的 X-Forwarded-For。
 - 此公開服務 API 尚未提供課程圖片欄位，因此保留原版面圖片佔位。商品／作品／日誌 API 與 Instagram 內容匯入不在此次串接範圍。
 
 ## 真實 API 驗收
@@ -115,7 +120,7 @@ Playwright 自行啟動 3001 網站，透過程序環境指向測試商家，不
 
 ## 回復方式
 
-合併前可直接保留本分支供審查；合併後如需回復，由使用者核准後以 revert 還原此次功能提交。此變更沒有資料庫 migration；`.env.local` 是本機設定，不在 Git revert 範圍。回復網站程式不會刪除已建立的後端預約。
+合併前可直接保留本分支供審查；合併後如需回復，由使用者核准後以 revert 還原此次功能提交。前台沒有資料庫 migration；跨專案的 AndyStudio 復原 API 使用 `0023_public_booking_recovery.sql`。`.env.local` 是本機設定，不在 Git revert 範圍。回復網站程式不會刪除已建立的後端預約。
 
 ## 同源前台／商家後台
 
@@ -155,7 +160,7 @@ npm run test:e2e
 - 網址採後台填寫的 slug：`/journal/{slug}`、`/shop/{slug}`。只顯示已發布資料；草稿、下架或不存在內容回應找不到頁面。修改 slug 不自動轉址。
 - 發布、修改與下架後重新載入即反映，不需每次重新部署；頁面為動態 SSR，資料請求不快取。
 - Markdown 支援以空行分隔的段落、`#`／`##`／`###` 標題、`- ` 清單、`**粗體**` 與 HTTP(S) 連結。HTML 顯示為文字，不執行；相對連結與其他 URL scheme 顯示為文字。
-- 商品價格沿用平台規則：TWD/JPY 整元、USD 分。商品目前為展示，購買按鈕明確顯示尚未開放，沒有購物車或金流。
+- 商品價格沿用平台規則：TWD/JPY 整元、USD 分。商品目前為展示，提供 LINE 詢問入口，沒有購物車或金流。
 - 圖片須先由後台驗證；第一張為封面，其餘依排序顯示。API 回傳短效簽章 URL，重新載入會取得新的 URL。
 - 空清單、API 無法連線與不存在內容分別處理，不以示範資料掩蓋錯誤。預約與作品頁維持原有流程。
 
