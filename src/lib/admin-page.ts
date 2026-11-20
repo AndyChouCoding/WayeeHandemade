@@ -1,3 +1,18 @@
+/**
+ * Production: send /admin to the admin's own origin, so its session cookie never lives on the storefront
+ * domain. Returns null when STUDIO_ADMIN_PUBLIC_URL is unset or not a plain HTTPS origin (local http is
+ * allowed for development); the caller then falls back to adminPage().
+ */
+export function adminRedirect(publicUrl: string | undefined): Response | null {
+  if (!publicUrl) return null;
+  try {
+    const target = new URL(publicUrl);
+    const local = target.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(target.hostname);
+    if ((target.protocol !== 'https:' && !local) || target.pathname !== '/' || target.search || target.hash || target.username || target.password) return null;
+    return new Response(null, { status: 302, headers: { Location: target.origin + '/', 'Cache-Control': 'no-store' } });
+  } catch { return null; }
+}
+
 /** Serve the existing admin HTML without framing it or relaxing its security policy. */
 export async function adminPage(adminUrl: string | undefined, fetcher: typeof fetch = fetch): Promise<Response> {
   const unavailable = () => new Response('<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>商家後台</title><body><h1>商家後台暫時無法使用</h1><p>請確認後台服務已啟動，再重新整理。</p><a href="/">返回網站</a></body></html>', {
