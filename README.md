@@ -131,6 +131,26 @@ Playwright 自行啟動 3001 網站，透過程序環境指向測試商家，不
 - 後台既有 `/assets/*`、`/logo.jpg` 與 `/api/*` 透過 Next rewrites 連至 STUDIO_ADMIN_URL。這些路徑保留給後台；前台 `/api/booking/*` 優先使用既有公開預約處理器。
 - 登入、refresh、登出 cookie 維持後端的 HttpOnly／SameSite 與 `/api/auth` path；沒有將登入 token 放入導覽網址。STUDIO_API_URL 與 STUDIO_ADMIN_URL 必須連到同一組 AndyStudio API／資料庫。
 - 既有忘記密碼信依後端 APP_URLS 開啟原本的後台（本機 8080）；本次未改全域寄信網址或密碼重設流程。
+- 以上同源模式只用於本機開發。正式環境不設定 STUDIO_ADMIN_URL，改設 STUDIO_ADMIN_PUBLIC_URL：`/admin` 以 302 轉到後台自己的 HTTPS 網域，後台 cookie 不會出現在前台網域（見下方「部署」）。
+
+## 部署（Docker，接在 AndyStudio 正式環境旁）
+
+前台以 Next.js standalone 映像執行（`Dockerfile`），加入 AndyStudio 正式 compose 的網路 `studio-prod_default`，直接連 `http://api:3000`；不對主機開放任何 port，由同一個 Cloudflare Tunnel 對外。
+
+```bash
+# 先啟動 AndyStudio 正式環境：scripts/prod-tunnel.sh up
+cat > .env.production.local <<'ENV'
+STUDIO_TENANT_SLUG=wayee
+STUDIO_ADMIN_PUBLIC_URL=https://admin.example.com
+ENV
+docker compose -p wayee-prod -f compose.prod.yml --env-file .env.production.local up -d --build --wait
+```
+
+- Cloudflare Tunnel 新增 published application route：`<前台網域>` → `http://storefront:3001`。
+- `STOREFRONT_TRUST_PROXY=true`（compose 已設定）：前台只經由 cloudflared 進入，cloudflared 會把訪客 IP 接在 `X-Forwarded-For` 最右邊；前台只把最右邊的公網位址轉給 API，公開預約限流才會以訪客為單位，而不是所有人共用前台的 IP。直接對外開放前台 port 時不可開啟。
+- 映像建置時不得設定 STUDIO_ADMIN_URL（rewrites 於 build 時固定）。
+- 容器以 `node` 使用者、唯讀檔案系統執行；`/tmp` 與 `.next/cache` 為 tmpfs。
+- 更新：`git pull` 後重跑同一個 compose 指令。下線：`docker compose -p wayee-prod -f compose.prod.yml stop`。
 
 ### 建立手動驗收帳號
 

@@ -1,0 +1,31 @@
+# Storefront beside the AndyStudio production stack (compose project studio-prod), on its network so it
+# reaches the API directly and cloudflared reaches it as http://storefront:3001. No published ports.
+#
+#   docker compose -p wayee-prod -f compose.prod.yml --env-file .env.production.local up -d --build --wait
+#
+# .env.production.local (gitignored) holds STUDIO_TENANT_SLUG and STUDIO_ADMIN_PUBLIC_URL.
+
+services:
+  storefront:
+    build: .
+    image: wayee-storefront:${IMAGE_TAG:-prod}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    environment:
+      STUDIO_API_URL: http://api:3000
+      STUDIO_TENANT_SLUG: ${STUDIO_TENANT_SLUG:?set STUDIO_TENANT_SLUG}
+      STUDIO_ADMIN_PUBLIC_URL: ${STUDIO_ADMIN_PUBLIC_URL:-}
+      # cloudflared is the only way in; it appends the visitor's address to X-Forwarded-For.
+      STOREFRONT_TRUST_PROXY: 'true'
+    networks:
+      - studio
+
+networks:
+  studio:
+    name: studio-prod_default
+    external: true
