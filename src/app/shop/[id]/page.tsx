@@ -77,7 +77,7 @@ export default async function ProductPage({ params }: Props) {
                 </Box>
               ))}
             </Box>
-            <AddToBag />
+            <AddToBag productName={product.name} />
             <Typography variant="body2" sx={{ color: 'sky.muted' }}>
               每件皆為手作，顏色與紋理會略有不同。
             </Typography>

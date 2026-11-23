@@ -56,7 +56,8 @@ test.describe('merchant content live acceptance', () => {
     expect(await customer.getByRole('img', { name: title }).first().evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     if (product) {
       await expect(customer.getByText('$1,200', { exact: true }).first()).toBeVisible();
-      await expect(customer.getByRole('button', { name: '線上購買尚未開放' })).toBeDisabled();
+      await expect(customer.getByRole('button', { name: '複製詢問內容' })).toBeVisible();
+      await expect(customer.getByRole('link', { name: '透過 LINE 詢問這件作品' })).toHaveAttribute('href', /^https:\/\/line\.me\//);
     }
     await customer.goto(route);
     await expect(customer.getByText(title, { exact: true }).first()).toBeVisible();

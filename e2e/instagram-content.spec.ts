@@ -49,3 +49,31 @@ test.describe('Instagram demo content', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   });
 });
+
+test('gallery cards keep the category and custom inquiries open LINE', async ({ page }) => {
+  await page.goto('/works');
+  await page.getByRole('button', { name: '羊毛氈' }).click();
+  const cards = page.getByRole('article');
+  await expect(cards.first()).toContainText('羊毛氈');
+  await expect(cards.getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '透過 LINE 詢問客製作品' })).toHaveAttribute('href', /^https:\/\/line\.me\//);
+});
+
+test('shop inquiry includes the product name and clean URL with a manual fallback', async ({ page, context }) => {
+  test.skip(!demo, 'Requires the local published demo product.');
+  await page.goto('/shop');
+  await page.getByRole('link', { name: /親子石膏彩繪作品/ }).first().click();
+  await expect(page).toHaveURL(/\/shop\/ig-demo-plaster-painting$/);
+  const url = page.url();
+  await page.goto(url + '?ref=visitor#detail');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const button = page.getByRole('button', { name: '複製詢問內容' });
+  await button.click();
+  const expected = '您好，我想詢問「親子石膏彩繪作品」。\n' + url;
+  await expect(page.getByRole('status').filter({ hasText: '已複製商品名稱與網址' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await button.click();
+  await expect(page.getByLabel('請手動複製詢問內容')).toHaveValue(expected);
+  await expect(page.getByRole('link', { name: '透過 LINE 詢問這件作品' })).toHaveAttribute('href', /^https:\/\/line\.me\//);
+});

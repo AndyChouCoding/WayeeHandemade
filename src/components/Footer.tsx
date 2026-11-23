@@ -66,9 +66,9 @@ export default function Footer() {
 
           <Stack sx={{ gap: '14px' }}>
             <Typography variant="idx">BOOKING</Typography>
-            <Typography sx={{ fontSize: 14, lineHeight: 1.9, color: 'sky.body' }}>想體驗手作或詢問作品？歡迎直接預約，也可以私訊工作室。</Typography>
+            <Typography sx={{ fontSize: 14, lineHeight: 1.9, color: 'sky.body' }}>手作課程可線上選時段。客製作品與團體需求請私訊工作室。</Typography>
             <Link href="/booking" sx={{ ...footLinkSx, borderBottom: 1, alignSelf: 'flex-start' }}>查看預約時段 →</Link>
-            <Link href={site.line} sx={footLinkSx}>LINE 私訊 →</Link>
+            <Link href={site.line} sx={footLinkSx}>客製／團體詢問 →</Link>
           </Stack>
         </Box>
 

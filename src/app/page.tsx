@@ -58,7 +58,7 @@ export default async function HomePage() {
             }}
           >
             {works.slice(0, 5).map((work, i) => (
-              <WorkCard key={work.id} work={work} tall={i === 0} />
+              <WorkCard key={work.id} href="/works" work={work} tall={i === 0} />
             ))}
           </Box>
         </Wrap>

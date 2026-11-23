@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { Metadata } from 'next';
+import { site } from '@/data/site';
 import LineButton from '@/components/LineButton';
 import PageHeader from '@/components/PageHeader';
 import Split from '@/components/Split';
@@ -34,7 +35,7 @@ export default function WorksPage() {
             </Stack>
             <Stack sx={{ gap: 4, alignItems: 'flex-start' }}>
               <Typography sx={{ color: 'sky.body' }}>告訴我們喜歡的顏色、主題與使用情境，工作室會再確認合適的做法、費用與製作時間。</Typography>
-              <LineButton href="/booking">客製化諮詢 <span aria-hidden="true">→</span></LineButton>
+              <LineButton href={site.line}>透過 LINE 詢問客製作品 <span aria-hidden="true">→</span></LineButton>
             </Stack>
           </Split>
         </Wrap>
