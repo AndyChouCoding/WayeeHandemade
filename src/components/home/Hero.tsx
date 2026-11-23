@@ -10,7 +10,7 @@ import Wrap from '../Wrap';
 export default function Hero() {
   return (
     <Box component="section" sx={rainBg}>
-      <Wrap sx={{ pt: '96px', pb: '120px' }}>
+      <Wrap sx={{ pt: { xs: '48px', sm: '96px' }, pb: '120px' }}>
         <Box
           sx={{
             display: 'grid',
@@ -50,6 +50,10 @@ export default function Hero() {
             慢慢作。
           </Box>
           <Box sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <Box sx={{ order: { xs: 0, sm: 1 }, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, flexWrap: 'wrap' }}>
+              <Typography variant="en" sx={{ fontSize: 18, color: 'sky.muted' }}>{site.tagline}</Typography>
+              <MoreLink href="/booking">預約手作時光</MoreLink>
+            </Box>
             <Box
               component={Image}
               src="/images/hero.jpg"
@@ -60,10 +64,6 @@ export default function Hero() {
               sizes="(max-width: 760px) 100vw, 760px"
               sx={{ width: '100%', height: 'auto', aspectRatio: '4 / 3', objectFit: 'cover', display: 'block' }}
             />
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, flexWrap: 'wrap' }}>
-              <Typography variant="en" sx={{ fontSize: 18, color: 'sky.muted' }}>{site.tagline}</Typography>
-              <MoreLink href="/booking">預約手作時光</MoreLink>
-            </Box>
           </Box>
         </Box>
       </Wrap>

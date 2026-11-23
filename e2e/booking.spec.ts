@@ -85,6 +85,8 @@ test('empty catalog and API failure offer honest fallback and retry', async ({ p
   await page.reload();
   await expect(page.getByText('暫時無法連線，請稍後重試。')).toBeVisible();
   await expect(page.getByRole('button', { name: '重新載入服務' })).toBeVisible();
+  await page.getByRole('link', { name: '查詢或取消已有預約' }).click();
+  await expect(page.getByRole('button', { name: '找不到管理碼' })).toBeVisible();
 });
 
 test('invalid or expired management code and cancellation cutoff never show stale booking', async ({ page }) => {
@@ -141,4 +143,66 @@ test('lost management code requires email verification before listing and cancel
   await page.getByRole('button', { name: '取消這筆預約' }).click();
   await page.getByRole('button', { name: '確定取消' }).click();
   await expect(page.getByText('預約已取消。')).toBeVisible();
+});
+
+test('both service selectors retain contact details and refresh the schedule', async ({ page }) => {
+  await mock(page);
+  await page.goto('/booking?service=service-b#form');
+  const service = page.getByRole('combobox', { name: '預約項目' });
+  const teacher = page.getByRole('combobox', { name: '老師', exact: true });
+  const times = page.getByRole('combobox', { name: '可預約時段' });
+  const day = page.getByLabel(/^預約日期/);
+  await expect(service).toHaveValue('service-b');
+  expect(await times.evaluate((element) => Boolean(element.compareDocumentPosition(document.querySelector('input[name=name]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await day.fill(date);
+  const fields = { name: '訪客', email: 'ux@example.test', phone: '0912345678', people: '3', message: '想一起做作品' };
+  for (const [key, value] of Object.entries(fields)) await page.locator(`[name="${key}"]`).fill(value);
+
+  for (const id of ['service-a', 'service-b']) {
+    await teacher.selectOption({ index: 1 });
+    await times.selectOption({ index: 1 });
+    if (id === 'service-a') await page.locator('#service-a').getByRole('link').click();
+    else await service.selectOption(id);
+    await expect(service).toHaveValue(id);
+    await expect(page.getByText(/^服務費用/)).toContainText(id === 'service-a' ? '60 分鐘' : '90 分鐘');
+    await expect(teacher).toHaveValue('');
+    await expect(times).toHaveValue('');
+    await expect(day).toHaveValue(date);
+    for (const [key, value] of Object.entries(fields)) await expect(page.locator(`[name="${key}"]`)).toHaveValue(value);
+  }
+});
+
+test('visitor can find a weekend slot from home and recover from an availability error', async ({ page }) => {
+  await mock(page);
+  const saturday = new Date(Date.now() + 86400000);
+  saturday.setUTCDate(saturday.getUTCDate() + (6 - saturday.getUTCDay() + 7) % 7);
+  const weekend = saturday.toISOString().slice(0, 10);
+  const sunday = new Date(saturday.getTime() + 86400000).toISOString().slice(0, 10);
+  let failOnce = true;
+  await page.route('**/api/booking/availability?**', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const day = query.get('from')!;
+    if (day === sunday && failOnce) {
+      failOnce = false;
+      return route.fulfill({ status: 502, json: {} });
+    }
+    return route.fulfill({ json: { timezone: tenant.timezone, slots: day === sunday && !query.has('staffId') ? [slot(day)] : [] } });
+  });
+  await page.goto('/');
+  const entry = page.getByRole('link', { name: '預約手作時光' });
+  if (page.viewportSize()!.width <= 390) await expect(entry).toBeInViewport({ ratio: 1 });
+  await entry.click();
+  await page.locator('#service-a').getByRole('link').click();
+  await page.getByLabel(/^預約日期/).fill(weekend);
+  await page.getByRole('combobox', { name: '老師', exact: true }).selectOption('teacher-a');
+  await page.getByRole('button', { name: '查看下一天' }).click();
+  await expect(page.getByLabel(/^預約日期/)).toHaveValue(sunday);
+  await page.getByRole('button', { name: '重試', exact: true }).click();
+  await page.getByRole('button', { name: '改查不限老師' }).click();
+  await page.getByRole('combobox', { name: '可預約時段' }).selectOption({ index: 1 });
+  await expect(page.getByRole('button', { name: '送出預約' })).toBeEnabled();
+  await expect(page.locator('input[name=name]')).toHaveValue('');
+  await page.getByLabel(/^預約日期/).fill((await page.getByLabel(/^預約日期/).getAttribute('max'))!);
+  await expect(page.getByText('這一天沒有可預約時段，請選其他日期或老師。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '查看下一天' })).toHaveCount(0);
 });

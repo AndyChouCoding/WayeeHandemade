@@ -8,6 +8,9 @@ import Typography from '@mui/material/Typography';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { addDays, bookingNote, bookingRequest, BookingError, errorMessage, formatPrice, localDate, type Availability, type Catalog, type CreatedBooking } from '@/lib/booking';
 import LineButton from '../LineButton';
+import Split from '../Split';
+import Wrap, { secPadding } from '../Wrap';
+import { ServiceList } from './ServiceCatalog';
 import BookingSummary from './BookingSummary';
 
 const fieldSx = {
@@ -34,7 +37,8 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
   const [copied, setCopied] = useState(false);
   const service = services.find((s) => s.id === serviceId);
   const providers = staff.filter((s) => s.serviceIds.includes(serviceId));
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today && date <= addDays(today, tenant.maxAdvanceDays);
+  const lastDate = addDays(today, tenant.maxAdvanceDays);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today && date <= lastDate;
   const key = JSON.stringify([serviceId, staffId, date, revision]);
   const current = availability?.key === key ? availability : undefined;
   const slots = current?.data?.slots ?? [];
@@ -50,6 +54,17 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
       .catch((error) => { if (!controller.signal.aborted) setAvailability({ key, error: errorMessage(error) }); });
     return () => controller.abort();
   }, [serviceId, staffId, date, key, validDate]);
+
+  function chooseService(id: string) {
+    if (submitting.current || (id === serviceId && !created)) return;
+    setServiceId(id);
+    setStaffId('');
+    setSelected('');
+    setMessage('');
+    setCreated(undefined);
+    setCopied(false);
+    setRevision((value) => value + 1);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,7 +95,7 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
     catch { setMessage('無法自動複製，請手動選取管理碼。'); }
   }
 
-  if (created) return <Stack spacing={3} role="status">
+  const form = created ? <Stack spacing={3} role="status">
     <Alert severity="success">{created.booking.status === 'pending' ? '預約已送出，等待工作室確認。' : '預約成功。'}</Alert>
     <BookingSummary booking={created.booking} />
     <TextField label="預約管理碼" value={created.manageToken} slotProps={{ input: { readOnly: true } }} />
@@ -89,30 +104,36 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
     <Typography>請複製並妥善保存管理碼，離開此頁後不會保留。憑此碼可查詢及取消預約，請勿公開分享。</Typography>
     <Typography variant="body2">多人需求與團體費用仍須由工作室確認。</Typography>
     <LineButton href="/booking/manage">查詢或取消預約</LineButton>
-  </Stack>;
-
-  if (!services.length) return null;
-  return <Box component="form" onSubmit={submit} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(2,minmax(0,1fr))' }, gap: '32px' }}>
-    <TextField variant="standard" label="姓名" name="name" required disabled={busy} autoComplete="name" slotProps={{ htmlInput: { maxLength: 100 } }} sx={fieldSx} />
-    <TextField variant="standard" label="Email" name="email" type="email" required disabled={busy} autoComplete="email" slotProps={{ htmlInput: { maxLength: 254 } }} sx={fieldSx} />
-    <TextField variant="standard" label="電話（選填）" name="phone" type="tel" disabled={busy} autoComplete="tel" helperText="可用於遺失管理碼時核對身分；驗證碼仍寄至 Email。" slotProps={{ htmlInput: { maxLength: 30 } }} sx={fieldSx} />
-    <TextField variant="standard" select label="預約項目" value={serviceId} disabled={busy} onChange={(e) => { setServiceId(e.target.value); setStaffId(''); setSelected(''); setMessage(''); }} slotProps={menuProps} sx={fieldSx}>
+  </Stack> : <Box component="form" onSubmit={submit} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(2,minmax(0,1fr))' }, gap: '32px' }}>
+    <TextField variant="standard" select label="預約項目" value={serviceId} disabled={busy} onChange={(e) => chooseService(e.target.value)} slotProps={menuProps} sx={fieldSx}>
       {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
     </TextField>
+    {service && <Typography sx={{ gridColumn: '1 / -1' }}>服務費用：{formatPrice(service.priceAmount, service.currency)} · {service.durationMin} 分鐘（多人費用另行確認）</Typography>}
     <TextField variant="standard" select label="老師" value={staffId} disabled={busy} onChange={(e) => { setStaffId(e.target.value); setSelected(''); }} slotProps={menuProps} sx={fieldSx}>
       <option value="">不限老師</option>{providers.map((s) => <option key={s.id} value={s.id}>{s.displayName}{s.title ? ` · ${s.title}` : ''}</option>)}
     </TextField>
-    <TextField variant="standard" label="需求人數" name="people" type="number" required defaultValue={1} disabled={busy} slotProps={{ htmlInput: { min: 1, max: 999, step: 1 } }} helperText="僅記錄需求，非團體名額保證；費用另行確認。" sx={fieldSx} />
-    <TextField variant="standard" label="預約日期" type="date" required value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setSelected(''); }} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today, max: addDays(today, tenant.maxAdvanceDays) } }} sx={fieldSx} />
+    <TextField variant="standard" label="預約日期" type="date" required value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setSelected(''); }} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today, max: lastDate } }} sx={fieldSx} />
     <TextField variant="standard" select label="可預約時段" required value={selected} disabled={busy || !slots.length} onChange={(e) => setSelected(e.target.value)} slotProps={menuProps} sx={{ ...fieldSx, gridColumn: '1 / -1' }}>
       <option value="">請選擇時段</option>
       {slots.map((s) => <option key={`${s.start}|${s.staffId}`} value={`${s.start}|${s.staffId}`}>{s.startLocal.slice(11, 16)} · {staff.find((p) => p.id === s.staffId)?.displayName ?? '老師'}</option>)}
     </TextField>
     <Stack spacing={1} sx={{ gridColumn: '1 / -1' }}>
       <Typography variant="body2">時間以工作室時區（{tenant.timezone}）顯示。最少提前 {tenant.minLeadMinutes} 分鐘，開放未來 {tenant.maxAdvanceDays} 天。</Typography>
-      {service && <Typography>服務費用：{formatPrice(service.priceAmount, service.currency)} · {service.durationMin} 分鐘（多人費用另行確認）</Typography>}
-      {!validDate ? <Typography role="status">請選擇開放範圍內的日期。</Typography> : !current ? <Typography role="status">正在載入可預約時段…</Typography> : current.error ? <Alert severity="warning" action={<LineButton onClick={() => { setSelected(''); setRevision((n) => n + 1); }}>重試</LineButton>}>{current.error}</Alert> : !slots.length ? <Typography role="status">這一天沒有可預約時段，請選其他日期或老師。</Typography> : null}
+      {!validDate && <Typography role="status">請選擇開放範圍內的日期。</Typography>}
+      {validDate && !current && <Typography role="status">正在載入可預約時段…</Typography>}
+      {current?.error && <Alert severity="warning" action={
+        <LineButton onClick={() => { setSelected(''); setRevision((n) => n + 1); }}>重試</LineButton>
+      }>{current.error}</Alert>}
+      {validDate && current?.data && !slots.length && <>
+        <Typography role="status">這一天沒有可預約時段，請選其他日期或老師。</Typography>
+        {date < lastDate && <LineButton onClick={() => { setDate(addDays(date, 1)); setSelected(''); }}>查看下一天</LineButton>}
+        {staffId && <LineButton onClick={() => { setStaffId(''); setSelected(''); }}>改查不限老師</LineButton>}
+      </>}
     </Stack>
+    <TextField variant="standard" label="姓名" name="name" required disabled={busy} autoComplete="name" slotProps={{ htmlInput: { maxLength: 100 } }} sx={fieldSx} />
+    <TextField variant="standard" label="Email" name="email" type="email" required disabled={busy} autoComplete="email" slotProps={{ htmlInput: { maxLength: 254 } }} sx={fieldSx} />
+    <TextField variant="standard" label="電話（選填）" name="phone" type="tel" disabled={busy} autoComplete="tel" helperText="可用於遺失管理碼時核對身分；驗證碼仍寄至 Email。" slotProps={{ htmlInput: { maxLength: 30 } }} sx={fieldSx} />
+    <TextField variant="standard" label="需求人數" name="people" type="number" required defaultValue={1} disabled={busy} slotProps={{ htmlInput: { min: 1, max: 999, step: 1 } }} helperText="僅記錄需求，非團體名額保證；費用另行確認。" sx={fieldSx} />
     <TextField variant="standard" label="想說的話" name="message" multiline minRows={3} disabled={busy} slotProps={{ htmlInput: { maxLength: 900 } }} sx={{ ...fieldSx, gridColumn: '1 / -1' }} />
     <Stack spacing={2} sx={{ gridColumn: '1 / -1' }}>
       {message && <Alert severity="warning">{message}</Alert>}
@@ -120,4 +141,14 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
       <Typography variant="body2">{tenant.requireConfirmation ? '送出後由工作室確認預約。' : '送出後以系統回覆的預約結果為準。'} 線上取消須在開始前 {tenant.cancelCutoffMinutes} 分鐘完成。</Typography>
     </Stack>
   </Box>;
+
+  return <>
+    <Wrap component="section" aria-label="預約項目" sx={secPadding}><ServiceList services={services} detailed onChoose={busy ? undefined : chooseService} /></Wrap>
+    {services.length > 0 && <Box component="section" id="form" sx={{ scrollMarginTop: 90, bgcolor: 'sky.bgSoft', borderTop: 1, borderBottom: 1, borderColor: 'sky.line' }}>
+      <Wrap sx={secPadding}><Split>
+        <Stack spacing={3}><Typography variant="idx">FORM</Typography><Typography variant="sectionTitle">留下你的<br />預約資訊。</Typography><Typography>選擇服務、老師與可預約時間，送出後請保存管理碼。</Typography></Stack>
+        {form}
+      </Split></Wrap>
+    </Box>}
+  </>;
 }
