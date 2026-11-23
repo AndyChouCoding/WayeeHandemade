@@ -86,7 +86,8 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
     <TextField label="預約管理碼" value={created.manageToken} slotProps={{ input: { readOnly: true } }} />
     <LineButton onClick={() => void copyManageToken()}>{copied ? '已複製管理碼' : '複製管理碼'}</LineButton>
     {message && <Alert severity="warning">{message}</Alert>}
-    <Typography>請複製並妥善保存管理碼，離開此頁後不會保留。憑此碼可查詢及取消預約，請勿公開分享。</Typography>
+    {created.manageTokenEmailed && <Alert severity="info">管理碼也已寄到您填寫的信箱，請留意收信（也可能在垃圾郵件匣）。</Alert>}
+    <Typography>請複製並妥善保存管理碼{created.manageTokenEmailed ? '' : '，離開此頁後不會保留'}。憑此碼可查詢及取消預約，請勿公開分享。</Typography>
     <Typography variant="body2">多人需求與團體費用仍須由工作室確認。</Typography>
     <LineButton href="/booking/manage">查詢或取消預約</LineButton>
   </Stack>;
