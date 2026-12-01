@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
 
-const DIR = join(import.meta.dirname, 'migrations');
+// Resolved from the project root (scripts, tests and Playwright all run there; no import.meta under CJS).
+const DIR = join(process.cwd(), 'src', 'server', 'db', 'migrations');
 
 /**
  * Applies migrations/NNNN_name.sql in order, each in its own transaction, recording them in

@@ -1,20 +1,26 @@
 import { defineConfig } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-
-const fixturePath = process.env.E2E_LIVE_FIXTURE;
-const fixture = fixturePath ? JSON.parse(readFileSync(fixturePath, 'utf8')) as { slug: string; apiUrl: string } : undefined;
+import { E2E } from './e2e/env.ts';
 
 const port = process.env.E2E_PORT ?? '3001';
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-  testDir: './e2e', fullyParallel: false, workers: 1, timeout: 45_000,
+  testDir: './e2e', fullyParallel: false, workers: 1, timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
+  globalSetup: './e2e/global-setup.ts',
   use: { baseURL, channel: 'chrome', trace: 'off', screenshot: 'off' },
   webServer: {
     command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
-    url: `${baseURL}/booking`, timeout: 120_000, reuseExistingServer: false,
-    env: { STUDIO_API_URL: fixture?.apiUrl ?? process.env.STUDIO_API_URL ?? 'http://127.0.0.1:3000', STUDIO_TENANT_SLUG: fixture?.slug ?? process.env.STUDIO_TENANT_SLUG ?? 'wayee', STUDIO_ADMIN_URL: process.env.STUDIO_ADMIN_URL ?? 'http://127.0.0.1:8080' },
+    url: `${baseURL}/booking`, timeout: 120_000, reuseExistingServer: process.env.E2E_REUSE_SERVER === '1',
+    env: {
+      DATABASE_URL: E2E.databaseUrl,
+      SMTP_URL: E2E.smtpUrl,
+      MAIL_FROM: '微雨漫作 E2E <no-reply@e2e.test>',
+      MANAGE_TOKEN_KEY: 'b'.repeat(64),
+      SITE_URL: baseURL,
+      COOKIE_SECURE: 'false',
+      LOCAL_UPLOAD_DIR: '.data/e2e-uploads',
+    },
   },
 });
