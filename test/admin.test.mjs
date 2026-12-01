@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adminPage } from '../src/lib/admin-page.ts';
+import { adminPage, adminRedirect } from '../src/lib/admin-page.ts';
 
 test('admin adds a return link outside app root and preserves upstream CSP', async () => {
   const policy = "default-src 'self'; frame-ancestors 'none'";
@@ -27,5 +27,16 @@ test('admin safely fails on invalid config, network failures or unexpected upstr
     const r = await adminPage('http://localhost:8080', fetcher);
     assert.equal(r.status, 503);
     assert.doesNotMatch(await r.text(), /private host/);
+  }
+});
+
+test('admin redirects to its own HTTPS origin in production, never to arbitrary targets', () => {
+  const r = adminRedirect('https://admin.example.com');
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), 'https://admin.example.com/');
+  assert.match(r.headers.get('cache-control'), /no-store/);
+  assert.equal(adminRedirect('http://localhost:8080').headers.get('location'), 'http://localhost:8080/');
+  for (const url of [undefined, '', 'http://admin.example.com', 'javascript:alert(1)', 'https://admin.example.com/path', 'https://u:p@admin.example.com', 'https://admin.example.com/?next=x', 'not a url']) {
+    assert.equal(adminRedirect(url), null, String(url));
   }
 });

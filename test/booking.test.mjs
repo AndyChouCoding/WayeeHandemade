@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { proxyBooking } from '../src/lib/booking-proxy.ts';
+import { proxyBooking, trustedClientIp } from '../src/lib/booking-proxy.ts';
 import { addDays, bookingNote, formatPrice, localDate } from '../src/lib/booking.ts';
 
 const env = { STUDIO_API_URL: 'http://localhost:3000', STUDIO_TENANT_SLUG: 'wayee' };
@@ -74,4 +74,26 @@ test('upstream network and invalid JSON fail safely', async () => {
     assert.equal(r.status, 502);
     assert.deepEqual(await r.json(), { code: 'UPSTREAM_UNAVAILABLE' });
   }
+});
+
+test('client IP is forwarded only behind a trusted proxy, from the rightmost public hop', async () => {
+  const xff = (value) => new Request('http://localhost:3001/api/booking/studio', { headers: value ? { 'x-forwarded-for': value } : {} });
+  // Off by default: the original behaviour, nothing forwarded.
+  assert.equal(trustedClientIp(xff('203.0.113.10'), undefined), undefined);
+  assert.equal(trustedClientIp(xff('203.0.113.10'), 'false'), undefined);
+  // cloudflared appends the real client last; visitor-supplied values sit to its left.
+  assert.equal(trustedClientIp(xff('198.51.100.1, 203.0.113.10'), 'true'), '203.0.113.10');
+  // Private hops added by proxies in front of the app are skipped (IPv4, mapped IPv4, IPv6).
+  assert.equal(trustedClientIp(xff('203.0.113.10, 172.20.0.5, 10.0.0.2, ::ffff:192.168.1.4, fd00::1'), 'true'), '203.0.113.10');
+  assert.equal(trustedClientIp(xff('2001:db8::7'), 'true'), '2001:db8::7');
+  // Missing, all-private or malformed nearest hops never yield an address (no header injection).
+  for (const value of [undefined, '10.0.0.2', '127.0.0.1, ::1', '203.0.113.10, not-an-ip', '203.0.113.10, 198.51.100.9:443']) {
+    assert.equal(trustedClientIp(xff(value), 'true'), undefined, String(value));
+  }
+
+  const seen = [];
+  const fetcher = async (_url, options) => { seen.push(options.headers['X-Forwarded-For']); return Response.json({}); };
+  await proxyBooking(xff('198.51.100.1, 203.0.113.10'), ['studio'], { ...env, STOREFRONT_TRUST_PROXY: 'true' }, fetcher);
+  await proxyBooking(xff('198.51.100.1, 203.0.113.10'), ['studio'], env, fetcher);
+  assert.deepEqual(seen, ['203.0.113.10', undefined]);
 });

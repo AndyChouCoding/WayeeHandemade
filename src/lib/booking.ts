@@ -12,7 +12,8 @@ export type Booking = {
   status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';
   priceAmount: number; currency: string; cancellable: boolean; cancelDeadlineLocal: string;
 };
-export type CreatedBooking = { booking: Booking; manageToken: string };
+/** manageTokenEmailed: the API will also email the code (older API versions omit it). */
+export type CreatedBooking = { booking: Booking; manageToken: string; manageTokenEmailed?: boolean };
 export type RecoveryChallenge = { challengeId: string; expiresInSeconds: number };
 export type RecoveryResult = { sessionToken: string; expiresInSeconds: number; bookings: Booking[] };
 export type Catalog = { tenant: Tenant; services: Service[]; staff: Staff[] };

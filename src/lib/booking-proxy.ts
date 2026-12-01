@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 const allowed: Record<string, { method: string; query: string[]; upstream: string }> = {
   studio: { method: 'GET', query: [], upstream: '' },
   services: { method: 'GET', query: [], upstream: '/services' },
@@ -15,8 +17,37 @@ const allowed: Record<string, { method: string; query: string[]; upstream: strin
 const headers = { 'Cache-Control': 'no-store, private', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const fail = (status: number, code: string) => Response.json({ code }, { status, headers });
 
-/** Fixed public endpoints only. Never forward cookies, authorization, or untrusted client IP headers. */
-export async function proxyBooking(request: Request, segments: string[], env: { STUDIO_API_URL?: string; STUDIO_TENANT_SLUG?: string }, fetcher: typeof fetch = fetch): Promise<Response> {
+const privateAddress = (ip: string) => {
+  const v4 = ip.toLowerCase().startsWith('::ffff:') ? ip.slice(7) : ip;
+  if (isIP(v4) === 4) {
+    const [a, b] = v4.split('.').map(Number);
+    return a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+  const v6 = ip.toLowerCase();
+  return v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6);
+};
+
+/**
+ * The visitor's address, for the API's per-IP public rate limits. Only when the storefront runs behind a
+ * trusted proxy (STOREFRONT_TRUST_PROXY=true, e.g. cloudflared) that appends the client address to
+ * X-Forwarded-For: the rightmost public entry is the one that proxy saw. Entries a visitor adds themselves
+ * sit further left and are ignored, the same rule as the API's Express "trust proxy" for private hops.
+ */
+export function trustedClientIp(request: Request, trustProxy: string | undefined): string | undefined {
+  if (trustProxy !== 'true') return undefined;
+  const hops = (request.headers.get('x-forwarded-for') ?? '').split(',').map((part) => part.trim()).filter(Boolean);
+  for (let i = hops.length - 1; i >= 0; i -= 1) {
+    if (!isIP(hops[i])) return undefined;
+    if (!privateAddress(hops[i])) return hops[i];
+  }
+  return undefined;
+}
+
+/**
+ * Fixed public endpoints only. Never forward cookies, authorization, or untrusted client IP headers;
+ * the only address forwarded is trustedClientIp(), and only when STOREFRONT_TRUST_PROXY=true.
+ */
+export async function proxyBooking(request: Request, segments: string[], env: { STUDIO_API_URL?: string; STUDIO_TENANT_SLUG?: string; STOREFRONT_TRUST_PROXY?: string }, fetcher: typeof fetch = fetch): Promise<Response> {
   const route = allowed[segments.join('/')];
   if (!route || !Object.hasOwn(allowed, segments.join('/'))) return fail(404, 'NOT_FOUND');
   if (request.method !== route.method) return fail(405, 'METHOD_NOT_ALLOWED');
@@ -61,9 +92,11 @@ export async function proxyBooking(request: Request, segments: string[], env: { 
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fail(400, 'INVALID_BODY');
     } catch { return fail(400, 'INVALID_BODY'); }
   }
+  const clientIp = trustedClientIp(request, env.STOREFRONT_TRUST_PROXY);
   try {
     const response = await fetcher(upstream, {
-      method: request.method, headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      method: request.method,
+      headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(clientIp ? { 'X-Forwarded-For': clientIp } : {}) },
       body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
     });
     const data: unknown = await response.json();
