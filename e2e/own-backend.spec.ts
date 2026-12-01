@@ -55,6 +55,15 @@ test('own backend: admin setup, booking with email, cancellation, recovery, cont
   await page.getByRole('link', { name: '服務', exact: true }).click();
   await expect(page.getByText('羊毛氈體驗（驗收）').first()).toBeVisible();
 
+  // The service photo uploaded in the admin replaces the placeholder on the booking page.
+  const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64');
+  const photo = await page.request.post(`/api/admin/services/${service.id}/image`, { headers: adminHeaders(base), multipart: { file: { name: 'felt.jpg', mimeType: 'image/jpeg', buffer: jpeg } } });
+  expect(photo.status()).toBe(201);
+  await page.goto('/booking');
+  const servicePhoto = page.getByRole('img', { name: '羊毛氈體驗（驗收）' });
+  await expect(servicePhoto).toBeVisible();
+  expect(await servicePhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+
   // Storefront booking against the real API, with the confirmation email carrying the code.
   await page.goto('/booking');
   await page.getByRole('textbox', { name: '姓名', exact: true }).fill(customer);

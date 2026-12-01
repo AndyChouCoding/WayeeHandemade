@@ -2,7 +2,8 @@ export type Tenant = {
   name: string; slug: string; timezone: string; currency: string;
   minLeadMinutes: number; maxAdvanceDays: number; cancelCutoffMinutes: number; requireConfirmation: boolean;
 };
-export type Service = { id: string; name: string; description: string; durationMin: number; priceAmount: number; currency: string };
+/** imageUrl: the service's photo uploaded in the admin (null or absent when there is none). */
+export type Service = { id: string; name: string; description: string; durationMin: number; priceAmount: number; currency: string; imageUrl?: string | null };
 export type Staff = { id: string; displayName: string; title: string; serviceIds: string[] };
 export type Slot = { staffId: string; start: string; end: string; startLocal: string };
 export type Availability = { timezone: string; slots: Slot[] };

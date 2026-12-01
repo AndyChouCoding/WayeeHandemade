@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, exists, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Currency } from '../shared/settings.ts';
 import { formatLocalDateTime, toZoned } from '../shared/time.ts';
@@ -7,7 +7,7 @@ import type { Ctx } from './audit.ts';
 import { availability } from './availability.ts';
 import { ACTIVE_STATUSES, createBooking, setBookingStatus, type BookingStatus } from './bookings.ts';
 import { NewCustomer } from './customers.ts';
-import { bookings, services, staff, staffServices, type Booking } from './db/schema.ts';
+import { assets, bookings, services, staff, staffServices, type Booking } from './db/schema.ts';
 import type { Tx } from './db/client.ts';
 import { conflict, notFound } from './errors.ts';
 import { getSettings, getStudioRow } from './studio.ts';
@@ -50,12 +50,20 @@ const providers = (tx: Tx, serviceId: typeof services.id) => tx.select({ one: sq
   .innerJoin(staff, eq(staff.id, staffServices.staffId))
   .where(and(eq(staffServices.serviceId, serviceId), eq(staff.active, true)));
 
-/** Active services that at least one active staff member provides, in display order. */
+/**
+ * Active services that at least one active staff member provides, in display order, each with the
+ * URL of its most recently uploaded image (`imageUrl`, null when none).
+ */
 export async function publicServices(tx: Tx) {
   const rows = await tx.select({ id: services.id, name: services.name, description: services.description, durationMin: services.durationMin, priceAmount: services.priceAmount, currency: services.currency })
     .from(services).where(and(eq(services.active, true), exists(providers(tx, services.id))))
     .orderBy(asc(services.sortOrder), asc(services.createdAt));
-  return rows.map((r) => ({ ...r, currency: r.currency as Currency }));
+  const images = rows.length
+    ? await tx.selectDistinctOn([assets.serviceId], { serviceId: assets.serviceId, url: assets.url }).from(assets)
+      .where(and(eq(assets.kind, 'service-image'), inArray(assets.serviceId, rows.map((r) => r.id))))
+      .orderBy(assets.serviceId, desc(assets.createdAt))
+    : [];
+  return rows.map((r) => ({ ...r, currency: r.currency as Currency, imageUrl: images.find((i) => i.serviceId === r.id)?.url ?? null }));
 }
 
 /** Active staff with their active services, optionally only those providing one service. */

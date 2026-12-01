@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { formatPrice, type Service } from '@/lib/booking';
 import LineButton from '../LineButton';
 import ServiceRow from '../ServiceRow';
+import ContentImage from '../ContentImage';
 import Placeholder from '../Placeholder';
 import Split from '../Split';
 import { fonts } from '@/theme/theme';
@@ -16,7 +17,9 @@ export function ServiceList({ services, detailed = false, onChoose }: { services
   if (!services.length) return <Typography role="status">目前沒有開放預約的服務，請稍後再來看看。</Typography>;
   if (detailed) return <Stack spacing={{ xs: 9, sm: 13 }}>{services.map((service, i) => <Box key={service.id} id={service.id} sx={{ scrollMarginTop: 100 }}>
     <Split sx={{ alignItems: 'start', gridTemplateColumns: { md: 'repeat(2, minmax(0,1fr))' } }}>
-      <Placeholder deep={i % 2 === 1} label="課程照片" sx={{ aspectRatio: '4 / 3', order: { md: i % 2 } }} />
+      {service.imageUrl
+        ? <Box sx={{ order: { md: i % 2 } }}><ContentImage url={service.imageUrl} alt={service.name} ratio="4 / 3" /></Box>
+        : <Placeholder deep={i % 2 === 1} label="課程照片" sx={{ aspectRatio: '4 / 3', order: { md: i % 2 } }} />}
       <Stack spacing={3}>
         <Typography variant="idx">{String(i + 1).padStart(2, '0')} — HANDMADE</Typography>
         <Box component="h2" sx={{ m: 0, fontFamily: fonts.serif, fontWeight: 400, fontSize: 30, letterSpacing: '.14em' }}>{service.name}</Box>

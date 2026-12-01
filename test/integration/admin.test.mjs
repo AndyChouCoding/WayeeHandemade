@@ -139,5 +139,26 @@ test('password reset: link by email, one use, signs out everywhere', async () =>
 
 test('storefront still books against admin-created data', async () => {
   const res = await call(handlePublicBooking, publicRequest('services'), ['services']);
-  assert.ok(res.body.some((s) => s.name === '金工戒指'));
+  const ring = res.body.find((s) => s.name === '金工戒指');
+  assert.ok(ring);
+  assert.equal(ring.imageUrl, null, 'no photo uploaded yet');
+});
+
+test('a service photo uploaded in the admin reaches the public catalog (latest wins)', async () => {
+  const cookie = await login('owner@example.test', 'new-owner-pass');
+  const { body: list } = await call(handlePublicBooking, publicRequest('services'), ['services']);
+  const ring = list.find((s) => s.name === '金工戒指');
+  const jpeg = new Uint8Array([255, 216, 255, 224, 0, 16]);
+  const uploadPhoto = async () => {
+    const form = new FormData();
+    form.append('file', new Blob([jpeg], { type: 'image/jpeg' }), 'ring.jpg');
+    const request = new Request(`http://127.0.0.1:3001/api/admin/services/${ring.id}/image`, { method: 'POST', headers: { host: '127.0.0.1:3001', 'x-admin-client': 'web', cookie }, body: form });
+    const res = await call((r, s, d) => handleAdmin(r, s, d, env), request, ['services', ring.id, 'image']);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    return res.body;
+  };
+  await uploadPhoto();
+  const latest = await uploadPhoto();
+  const { body: after } = await call(handlePublicBooking, publicRequest('services'), ['services']);
+  assert.equal(after.find((s) => s.id === ring.id).imageUrl, latest.url);
 });

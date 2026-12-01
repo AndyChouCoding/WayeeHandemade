@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pg from 'pg';
 import { migrate } from '../../src/server/db/migrate.ts';
 import { closeDb } from '../../src/server/db/client.ts';
@@ -19,6 +21,7 @@ export async function freshDatabase() {
   process.env.MAIL_TRANSPORT = 'memory';
   process.env.MANAGE_TOKEN_KEY = 'a'.repeat(64);
   process.env.COOKIE_SECURE = 'false';
+  process.env.LOCAL_UPLOAD_DIR = join(tmpdir(), 'wayee-it-uploads');
   await migrate(url.toString());
   return async () => {
     await closeDb();
