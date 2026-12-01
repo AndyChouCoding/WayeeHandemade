@@ -13,3 +13,6 @@ AGENTS.md
 /docs/
 playwright-report/
 test-results/
+
+# Local uploads (development image storage)
+/.data/
