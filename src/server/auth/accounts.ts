@@ -16,11 +16,13 @@ import { assertLoginAllowed, clearLoginFailures, recordLoginFailure } from './th
 const RESET_TTL_MINUTES = 30;
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const password = z.string().min(8).max(200);
+/** Passwords people choose themselves (reset, change): 12+ characters, as in the AndyStudio API. */
+const newPassword = z.string().min(12).max(200);
 
 export const Login = z.object({ email: z.string().max(254), password: z.string().max(200) });
 export const ForgotPassword = z.object({ email: z.string().max(254) });
-export const ResetPassword = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password });
-export const ChangePassword = z.strictObject({ currentPassword: z.string().max(200), newPassword: password });
+export const ResetPassword = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: newPassword });
+export const ChangePassword = z.strictObject({ currentPassword: z.string().max(200), newPassword });
 export const AddMember = z.strictObject({
   email: z.email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES), password: password.optional(),
 });

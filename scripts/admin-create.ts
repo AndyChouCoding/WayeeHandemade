@@ -25,9 +25,9 @@ function ask(question: string, hidden = false): Promise<string> {
 
 const email = process.env.ADMIN_EMAIL || (await ask('Email: '));
 const name = process.env.ADMIN_NAME || (await ask('Name: '));
-const password = process.env.ADMIN_PASSWORD || (await ask('Password (min. 8 characters): ', true));
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name || password.length < 8) {
-  console.error('A valid email, a name and a password of at least 8 characters are required.');
+const password = process.env.ADMIN_PASSWORD || (await ask('Password (min. 12 characters): ', true));
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name || password.length < 12) {
+  console.error('A valid email, a name and a password of at least 12 characters are required.');
   process.exit(1);
 }
 const result = await withTx((tx) => upsertOwner(tx, { email, name, password }));
