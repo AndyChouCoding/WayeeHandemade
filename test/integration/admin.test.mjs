@@ -100,6 +100,8 @@ test('content: draft, publish, then visible to the storefront query', async () =
   await admin('PUT', `content/posts/${post.body.id}/status`, { cookie, body: { status: 'published' } });
   const published = await withTx((tx) => listContent(tx, 'posts', true));
   assert.equal(published[0].slug, 'rainy-clay');
+  const long = await admin('POST', 'content/posts', { cookie, body: { title: '長文', slug: 'long-post', body: '雨'.repeat(50_000) } });
+  assert.equal(long.status, 201, 'a maximum-length Chinese article fits the request limit');
   const badImage = await admin('POST', 'content/posts', { cookie, body: { title: 't', slug: 'x', imageIds: ['00000000-0000-4000-8000-000000000000'] } });
   assert.equal(badImage.status, 400);
 });

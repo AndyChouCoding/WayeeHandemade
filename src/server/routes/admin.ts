@@ -42,7 +42,9 @@ import { match, UUID, type AdminContext, type Deferred, type Route } from './rou
 
 type C = AdminContext;
 const ctx = (c: C) => ({ tx: c.tx, userId: c.user.id });
-const body = async <T extends z.ZodType>(c: C, schema: T): Promise<z.infer<T>> => schema.parse(await readJson(c.request));
+/** Article bodies may be 50 000 characters (up to ~150 KB of UTF-8 Chinese); everything else is far smaller. */
+const MAX_ADMIN_JSON_BYTES = 256 * 1024;
+const body = async <T extends z.ZodType>(c: C, schema: T): Promise<z.infer<T>> => schema.parse(await readJson(c.request, MAX_ADMIN_JSON_BYTES));
 const query = <T extends z.ZodType>(c: C, schema: T): z.infer<T> => schema.parse(Object.fromEntries(c.query));
 const id = (c: C, name = 'id') => {
   const value = c.params[name]!;
