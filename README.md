@@ -128,7 +128,19 @@ e2e/                # Playwright
 - 圖片上傳時檢查格式（PNG／JPEG／WebP 與檔頭）與大小；第一張為封面，其餘依排序顯示。
 - 空清單、資料庫無法連線與不存在內容分別處理，不以示範資料掩蓋錯誤。預約與作品頁維持原有流程。
 
-驗證：`npm run lint`、`npm run typecheck`、`npm test`、`npm run test:integration`、`npm run test:e2e`、`npm run build`。`E2E_PORT` 可覆寫 Playwright 測試 port；`E2E_REUSE_SERVER=1` 可沿用已啟動且指向 `wayee_e2e` 的開發伺服器。`e2e/content-live.spec.ts` 與 `e2e/instagram-content.spec.ts` 屬於舊 AndyStudio 驗收流程，未設定其環境變數時會略過。
+驗證：`npm run lint`、`npm run typecheck`、`npm test`、`npm run test:integration`、`npm run test:e2e`、`npm run build`。`E2E_PORT` 可覆寫 Playwright 測試 port；`E2E_REUSE_SERVER=1` 可沿用已啟動且指向 `wayee_e2e` 的開發伺服器。
+
+## 匯入 Instagram 示範內容
+
+`scripts/instagram-content-manifest.mjs` 整理了 @wayee.studio 的 6 篇文章、4 件商品與 3 堂課程（皆標示為示範資料，價格與內容以工作室公告為準）。匯入程式直接寫入本站資料庫與圖片儲存：文章、商品發布；課程附照片並開放預約；建立「微雨老師」與每日 10:00–17:00 班表。重複執行會更新同一筆資料，不會重複建立。
+
+```bash
+export WAYEE_INSTAGRAM_SOURCE_DIR=/path/to/wayee-instagram   # 含 posts.json 與 images/
+npm run content:import-instagram              # 預覽（不寫入）
+npm run content:import-instagram -- --publish # 寫入 DATABASE_URL
+```
+
+預設只寫入本機資料庫；寫入遠端（例如正式資料庫）需另設 `IMPORT_ALLOW_REMOTE=1`，請先確認示範資料適合公開。`INSTAGRAM_DEMO=true` 搭配 `WAYEE_INSTAGRAM_SOURCE_DIR` 時，`npm run test:e2e` 會先匯入再執行 `e2e/instagram-content.spec.ts`。
 
 ## 回復方式
 

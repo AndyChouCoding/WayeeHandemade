@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const demo = process.env.INSTAGRAM_DEMO === 'true';
 
 test.describe('Instagram demo content', () => {
-  test.skip(!demo, 'Run with the approved local Instagram demo tenant.');
+  test.skip(!demo, 'Set INSTAGRAM_DEMO=true and WAYEE_INSTAGRAM_SOURCE_DIR; the global setup imports the demo content.');
 
   test('published articles render curated copy and verified images', async ({ page }) => {
     await page.goto('/journal');

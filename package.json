@@ -14,7 +14,8 @@
     "db:up": "docker compose -f compose.dev.yml -p wayee-dev up -d --wait",
     "db:down": "docker compose -f compose.dev.yml -p wayee-dev down",
     "db:migrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-migrate.ts",
-    "admin:create": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/admin-create.ts"
+    "admin:create": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/admin-create.ts",
+    "content:import-instagram": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-instagram-content.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",
