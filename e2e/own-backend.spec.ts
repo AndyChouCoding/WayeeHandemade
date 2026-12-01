@@ -62,7 +62,8 @@ test('own backend: admin setup, booking with email, cancellation, recovery, cont
   await page.goto('/booking');
   const servicePhoto = page.getByRole('img', { name: '羊毛氈體驗（驗收）' });
   await expect(servicePhoto).toBeVisible();
-  expect(await servicePhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  // Wait for the bytes, not just the element: a cold dev server compiles /api/media on first use.
+  await expect.poll(() => servicePhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 
   // Storefront booking against the real API, with the confirmation email carrying the code.
   await page.goto('/booking');
