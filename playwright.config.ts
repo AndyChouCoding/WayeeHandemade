@@ -21,6 +21,8 @@ export default defineConfig({
       SITE_URL: baseURL,
       COOKIE_SECURE: 'false',
       LOCAL_UPLOAD_DIR: '.data/e2e-uploads',
+      // In-process mock LINE Pay (development only): priced bookings go through its payment page.
+      LINE_PAY_ENV: 'mock',
     },
   },
 });

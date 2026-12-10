@@ -49,7 +49,8 @@ test('own backend: admin setup, booking with email, cancellation, recovery, cont
   await expect(page.getByRole('button', { name: '登出', exact: true })).toBeVisible();
 
   // Catalog through the admin API (same cookie), then visible in the admin UI.
-  const service = await adminApi(page.request, base, 'POST', 'services', { name: '羊毛氈體驗（驗收）', durationMin: 60, priceAmount: 800 });
+  // Free: priced services go through LINE Pay first (mock in E2E), covered by payment.spec.ts.
+  const service = await adminApi(page.request, base, 'POST', 'services', { name: '羊毛氈體驗（驗收）', durationMin: 60, priceAmount: 0 });
   const staff = await adminApi(page.request, base, 'POST', 'staff', { displayName: '驗收老師', serviceIds: [service.id] });
   await adminApi(page.request, base, 'PUT', `staff/${staff.id}/working-hours`, { hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '18:00' })) });
   await page.getByRole('link', { name: '服務', exact: true }).click();
