@@ -12,7 +12,7 @@ import { ROLES } from '../../shared/rbac.ts';
 export const roleEnum = pgEnum('member_role', ROLES);
 export const userStatusEnum = pgEnum('user_status', ['active', 'disabled']);
 export const scheduleExceptionKindEnum = pgEnum('schedule_exception_kind', ['off', 'extra']);
-export const bookingStatusEnum = pgEnum('booking_status', ['pending', 'confirmed', 'cancelled', 'completed', 'no_show']);
+export const bookingStatusEnum = pgEnum('booking_status', ['pending', 'confirmed', 'cancelled', 'completed', 'no_show', 'awaiting_payment']);
 export const bookingSourceEnum = pgEnum('booking_source', ['admin', 'public']);
 export const bookingEventEnum = pgEnum('booking_event', ['created', 'status_changed', 'rescheduled']);
 
@@ -193,6 +193,39 @@ export const bookingEvents = pgTable('booking_events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
 });
 
+export const PAYMENT_STATUSES = ['requested', 'paid', 'failed', 'cancelled', 'expired'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/** One LINE Pay payment per booking (migrations/0003_payments.sql). */
+export const payments = pgTable('payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  bookingId: uuid('booking_id').notNull(),
+  provider: text('provider').notNull().default('linepay'),
+  orderId: text('order_id').notNull(),
+  transactionId: text('transaction_id'),
+  amount: integer('amount').notNull(),
+  currency: text('currency').notNull(),
+  status: text('status').$type<PaymentStatus>().notNull(),
+  refundedAmount: integer('refunded_amount').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  confirmAttemptedAt: timestamp('confirm_attempted_at', { withTimezone: true }),
+  paidAt: timestamp('paid_at', { withTimezone: true }),
+  failureCode: text('failure_code'),
+  refundClosedAt: timestamp('refund_closed_at', { withTimezone: true }),
+  manageTokenEncrypted: text('manage_token_encrypted'),
+  ...timestamps,
+});
+
+export const paymentRefunds = pgTable('payment_refunds', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  paymentId: uuid('payment_id').notNull(),
+  amount: integer('amount').notNull(),
+  reason: text('reason').notNull().default(''),
+  refundTransactionId: text('refund_transaction_id'),
+  actorUserId: uuid('actor_user_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+});
+
 /** A durable, one-attempt claim per booking email (customer or administrator). */
 export const bookingNotifications = pgTable('booking_notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -288,4 +321,6 @@ export type Customer = typeof customers.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
 export type BookingEvent = typeof bookingEvents.$inferSelect;
 export type Asset = typeof assets.$inferSelect;
+export type Payment = typeof payments.$inferSelect;
+export type PaymentRefund = typeof paymentRefunds.$inferSelect;
 export type ContentRow = typeof contentEntries.$inferSelect;

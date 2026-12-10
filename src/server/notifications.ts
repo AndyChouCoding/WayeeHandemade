@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 import { withTx } from './db/client.ts';
-import { bookingNotifications, bookings, customers, studio } from './db/schema.ts';
+import { bookingNotifications, bookings, customers, payments, studio } from './db/schema.ts';
 import type { Ctx } from './audit.ts';
 import { adminBookingMail, type AdminBookingMailKind } from './mail/admin-booking-mail.ts';
 import { bookingMail, type BookingMailKind } from './mail/booking-mail.ts';
@@ -106,6 +106,10 @@ export async function deliver(notificationId: string): Promise<'sent' | 'skipped
       return 'skipped' as const;
     }
     await tx.update(bookingNotifications).set({ claimedAt: new Date(), manageTokenEncrypted: null }).where(eq(bookingNotifications.id, notificationId));
+    const [payment] = notification.audience === 'admin'
+      ? await tx.select({ status: payments.status, amount: payments.amount, refunded: payments.refundedAmount }).from(payments).where(eq(payments.bookingId, notification.bookingId))
+      : [];
+    const paidAmount = payment?.status === 'paid' && payment.refunded < payment.amount ? payment.amount - payment.refunded : undefined;
     const key = sealKey();
     const manageToken = notification.manageTokenEncrypted && key ? decryptManageToken(notification.manageTokenEncrypted, notification.bookingId, key) : undefined;
     const manageUrl = row!.settings.storefrontUrl ? new URL('/booking/manage', row!.settings.storefrontUrl).toString() : undefined;
@@ -113,7 +117,7 @@ export async function deliver(notificationId: string): Promise<'sent' | 'skipped
     const mail = notification.audience === 'admin'
       ? adminBookingMail(notification.kind as AdminBookingMailKind, {
           ...common, to: row!.settings.bookingAdminNotificationEmail, customerName: row!.customer.name,
-          customerEmail: row!.customer.email ?? undefined, customerPhone: row!.customer.phone ?? undefined, status: row!.booking.status,
+          customerEmail: row!.customer.email ?? undefined, customerPhone: row!.customer.phone ?? undefined, status: row!.booking.status, paidAmount,
         })
       : bookingMail(notification.kind as BookingMailKind, { ...common, to: row!.customer.email!, customerName: row!.customer.name, manageToken, manageUrl });
     return { ...mail, fromName: row!.settings.mailFromName || undefined, replyTo: row!.settings.mailReplyTo || undefined };

@@ -4,9 +4,11 @@ import { purgeExpiredSessions } from './auth/sessions.ts';
 import { withTx } from './db/client.ts';
 import { loginFailures, publicBookingRecoveries, publicRateHits } from './db/schema.ts';
 import { deliverDue } from './notifications.ts';
+import { sweepPayments } from './payments/service.ts';
 
-/** The cron sweep: due emails (reminders, anything `after` missed) and expired secrets. */
+/** The cron sweep: payment holds and lost LINE Pay answers, due emails (reminders, anything `after` missed) and expired secrets. */
 export async function runMaintenance(): Promise<Record<string, number>> {
+  const paymentSweep = await sweepPayments();
   const purged = await withTx(async (tx) => {
     const dayAgo = sql`now() - interval '1 day'`;
     return {
@@ -26,5 +28,5 @@ export async function runMaintenance(): Promise<Record<string, number>> {
     skipped += batch.skipped;
     if (batch.sent + batch.skipped < 25) break;
   }
-  return { ...purged, emailsSent: sent, emailsSkipped: skipped };
+  return { ...purged, paymentHoldsExpired: paymentSweep.expired, paymentsReconciled: paymentSweep.reconciled, emailsSent: sent, emailsSkipped: skipped };
 }

@@ -9,16 +9,21 @@ import { bookingEvents, bookings, customers, services, type Booking, type Bookin
 import type { Tx } from './db/client.ts';
 import { badRequest, conflict, notFound } from './errors.ts';
 import { enqueueCreated, enqueueEvent } from './notifications.ts';
+import { adminPayment, type AdminPaymentDto } from './payments/view.ts';
 import { LocalDate, LocalDateTime } from './schedules.ts';
 import { getSettings } from './studio.ts';
 
 const MINUTE = 60_000;
-export const BOOKING_STATUSES = ['pending', 'confirmed', 'cancelled', 'completed', 'no_show'] as const;
+export const BOOKING_STATUSES = ['pending', 'confirmed', 'cancelled', 'completed', 'no_show', 'awaiting_payment'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export const MAX_BOOKING_LIST_DAYS = 62;
 
-/** Which status changes are allowed. Cancelled is final; completed and no-show may be corrected into each other. */
+/**
+ * Which status changes are allowed. Cancelled is final; completed and no-show may be corrected into
+ * each other. A booking awaiting online payment is confirmed once paid, or cancelled.
+ */
 const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
+  awaiting_payment: ['confirmed', 'cancelled'],
   pending: ['confirmed', 'cancelled'],
   confirmed: ['cancelled', 'completed', 'no_show'],
   completed: ['no_show'],
@@ -26,7 +31,7 @@ const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   cancelled: [],
 };
 /** Statuses that hold the staff member's time (the exclusion constraint covers exactly these). */
-export const ACTIVE_STATUSES: readonly BookingStatus[] = ['pending', 'confirmed'];
+export const ACTIVE_STATUSES: readonly BookingStatus[] = ['pending', 'confirmed', 'awaiting_payment'];
 
 export const ListBookings = z.object({
   from: LocalDate, to: LocalDate, staffId: z.uuid().optional(), customerId: z.uuid().optional(), status: z.enum(BOOKING_STATUSES).optional(),
@@ -51,14 +56,15 @@ export type BookingEventDto = {
   fromStartLocal: string | null; toStartLocal: string | null; fromStaffId: string | null; toStaffId: string | null;
   actorUserId: string | null; reason: string; createdAt: Date;
 };
-export type BookingDetailDto = BookingDto & { events: BookingEventDto[] };
+export type BookingDetailDto = BookingDto & { events: BookingEventDto[]; payment: AdminPaymentDto | null };
 
 export interface NewBooking {
   serviceId: string;
   staffId: string;
   start: Date;
   customer: { id: string } | z.infer<typeof NewCustomer>;
-  status: 'pending' | 'confirmed';
+  /** awaiting_payment: held while the customer pays online; no email until paid. */
+  status: 'pending' | 'confirmed' | 'awaiting_payment';
   source: 'admin' | 'public';
   note?: string;
   /** SHA-256 of the customer's management token (public bookings). */
@@ -120,6 +126,7 @@ export async function getBooking(tx: Tx, id: string): Promise<BookingDetailDto> 
   const events = await tx.select().from(bookingEvents).where(eq(bookingEvents.bookingId, id)).orderBy(asc(bookingEvents.createdAt));
   return {
     ...toDto(row, timezone),
+    payment: await adminPayment(tx, id),
     events: events.map((e) => ({
       type: e.type, fromStatus: e.fromStatus, toStatus: e.toStatus,
       fromStartLocal: localStart(e.fromPeriod, timezone), toStartLocal: localStart(e.toPeriod, timezone),
@@ -159,7 +166,9 @@ export async function createBooking(ctx: Ctx, input: NewBooking): Promise<{ id: 
     note: input.note?.trim() ?? '', manageTokenHash: input.manageTokenHash ?? null,
   }).returning();
   const eventId = await event(ctx, row!.id, { type: 'created', toStatus: input.status, toPeriod: period, toStaffId: input.staffId });
-  const manageTokenEmailed = await enqueueCreated(ctx, eventId, row!.id, input.status, period.start, input.source, input.manageToken);
+  const manageTokenEmailed = input.status === 'awaiting_payment'
+    ? false
+    : await enqueueCreated(ctx, eventId, row!.id, input.status, period.start, input.source, input.manageToken);
   const { timezone } = await getSettings(ctx.tx);
   await audit(ctx, 'booking.created', { type: 'booking', id: row!.id }, {
     serviceName: service.name, staffId: input.staffId, start: formatLocalDateTime(period.start, timezone), source: input.source, byCustomer: ctx.userId === null,
@@ -211,13 +220,22 @@ export async function rescheduleBooking(ctx: Ctx, id: string, input: z.infer<typ
   return getBooking(ctx.tx, id);
 }
 
-export async function setBookingStatus(ctx: Ctx, id: string, status: BookingStatus, reason = ''): Promise<void> {
+/**
+ * Changes a booking's status. A booking leaving awaiting_payment had no email yet: confirmed, it gets
+ * the first ones (with `manageToken`, the code the customer has not seen in an email); cancelled
+ * (payment not completed), none.
+ */
+export async function setBookingStatus(ctx: Ctx, id: string, status: BookingStatus, reason = '', options: { manageToken?: string } = {}): Promise<void> {
   const booking = await find(ctx.tx, id);
   if (booking.status === status) return;
   if (!TRANSITIONS[booking.status].includes(status)) throw conflict('INVALID_STATUS_CHANGE', `A ${booking.status} booking cannot become ${status}`);
   await ctx.tx.update(bookings).set({ status }).where(eq(bookings.id, id));
   const eventId = await event(ctx, id, { type: 'status_changed', fromStatus: booking.status, toStatus: status, reason });
-  if (status === 'confirmed' || status === 'cancelled') await enqueueEvent(ctx, eventId, id, status, booking.period.start);
+  if (booking.status === 'awaiting_payment') {
+    if (status === 'confirmed') await enqueueCreated(ctx, eventId, id, 'confirmed', booking.period.start, booking.source, options.manageToken);
+  } else if (status === 'confirmed' || status === 'cancelled') {
+    await enqueueEvent(ctx, eventId, id, status, booking.period.start);
+  }
   await audit(ctx, 'booking.status_changed', { type: 'booking', id }, { from: booking.status, to: status, byCustomer: ctx.userId === null });
 }
 

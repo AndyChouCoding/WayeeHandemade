@@ -14,6 +14,8 @@ export interface AdminBookingMailDetails {
   timezone: string;
   previousStart?: Date;
   status: string;
+  /** Paid online and not fully refunded (cancellations: the studio decides about a refund). */
+  paidAmount?: number;
 }
 
 const escapeHtml = (value: string) =>
@@ -35,7 +37,7 @@ export function adminBookingMail(kind: AdminBookingMailKind, details: AdminBooki
     rescheduled: '一筆預約已改期。',
     cancelled: '一筆預約已取消。',
   }[kind];
-  const status = { pending: '待確認', confirmed: '已確認', cancelled: '已取消', completed: '已完成', no_show: '未到' }[details.status] ?? details.status;
+  const status = { awaiting_payment: '待付款', pending: '待確認', confirmed: '已確認', cancelled: '已取消', completed: '已完成', no_show: '未到' }[details.status] ?? details.status;
   const rows = [
     '管理者您好：',
     message,
@@ -47,6 +49,7 @@ export function adminBookingMail(kind: AdminBookingMailKind, details: AdminBooki
     `狀態：${status}`,
     ...(oldTime && kind === 'rescheduled' ? [`原時間：${oldTime}`] : []),
     `時間：${time}（${details.timezone}）`,
+    ...(details.paidAmount ? [`已透過 LINE Pay 付款 NT$${details.paidAmount}${kind === 'cancelled' ? '，請至後台預約詳情決定是否退款。' : '。'}`] : []),
     '請登入商家後台查看完整預約資料。',
   ];
   const text = rows.join('\n');

@@ -33,6 +33,8 @@ import {
 } from '../schedules.ts';
 import { getSettings, getStudio, renameStudio, RenameStudio, UpdateSettings, updateSettings } from '../studio.ts';
 import { match, UUID, type AdminContext, type Deferred, type Route } from './router.ts';
+import { closeRefund, CloseRefundInput, refundBooking, RefundInput } from '../payments/service.ts';
+import { refundPendingList } from '../payments/view.ts';
 
 /*
  * /api/admin/* — the admin API. Paths and payloads follow the AndyStudio admin API (minus tenants,
@@ -125,6 +127,15 @@ const routes: Route<C>[] = [
     method: 'POST', path: 'bookings/:id/status', permissions: ['booking:write'],
     handler: async (c) => { const input = await body(c, ChangeBookingStatus); const r = await changeBookingStatus(ctx(c), id(c), input.status, input.reason); afterBookingChange(c); return r; },
   },
+  {
+    method: 'POST', path: 'bookings/:id/refund', permissions: ['booking:read', 'payment:refund'],
+    handler: async (c) => { await refundBooking(ctx(c), id(c), await body(c, RefundInput)); return getBooking(c.tx, id(c)); },
+  },
+  {
+    method: 'POST', path: 'bookings/:id/refund/close', permissions: ['booking:read', 'payment:refund'],
+    handler: async (c) => { await closeRefund(ctx(c), id(c), (await body(c, CloseRefundInput)).reason); return getBooking(c.tx, id(c)); },
+  },
+  { method: 'GET', path: 'payments/refund-pending', permissions: ['booking:read'], handler: (c) => refundPendingList(c.tx) },
   { method: 'PATCH', path: 'bookings/:id', permissions: ['booking:write'], handler: async (c) => updateBookingNote(ctx(c), id(c), (await body(c, UpdateBooking)).note) },
   { method: 'GET', path: 'availability', permissions: ['booking:read'], handler: (c) => availability(c.tx, query(c, AvailabilityQuery)) },
   { method: 'GET', path: 'working-time', permissions: ['booking:read'], handler: (c) => workingTimeOf(c.tx, query(c, WorkingTimeQuery)) },

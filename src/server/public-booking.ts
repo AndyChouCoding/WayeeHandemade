@@ -7,10 +7,13 @@ import type { Ctx } from './audit.ts';
 import { availability } from './availability.ts';
 import { ACTIVE_STATUSES, createBooking, setBookingStatus, type BookingStatus } from './bookings.ts';
 import { NewCustomer } from './customers.ts';
-import { assets, bookings, services, staff, staffServices, type Booking } from './db/schema.ts';
+import { assets, bookings, payments, services, staff, staffServices, type Booking } from './db/schema.ts';
 import type { Tx } from './db/client.ts';
 import { conflict, notFound } from './errors.ts';
 import { getSettings, getStudioRow } from './studio.ts';
+import { onlinePaymentEnabled } from './payments/config.ts';
+import { expireHolds, paymentFor, startPayment } from './payments/service.ts';
+import { publicPaymentStatus, type PublicPaymentStatus } from './payments/view.ts';
 
 /*
  * What customers see and do without signing in: active services and staff only, and no other
@@ -35,6 +38,8 @@ export type PublicBookingDto = {
   id: string; serviceName: string; staff: { id: string; displayName: string };
   start: Date; end: Date; startLocal: string; endLocal: string; status: BookingStatus;
   priceAmount: number; currency: Currency; cancellable: boolean; cancelDeadlineLocal: string;
+  /** Online payment (LINE Pay); null when the booking was not paid online. */
+  paymentStatus: PublicPaymentStatus;
 };
 
 export async function publicStudio(tx: Tx) {
@@ -42,6 +47,8 @@ export async function publicStudio(tx: Tx) {
   return {
     name: row.name, slug: 'wayee', timezone: row.timezone, currency: row.currency as Currency,
     minLeadMinutes: row.minLeadMinutes, maxAdvanceDays: row.maxAdvanceDays, cancelCutoffMinutes: row.cancelCutoffMinutes, requireConfirmation: row.requireConfirmation,
+    /** Priced TWD services are paid with LINE Pay before the booking is confirmed. */
+    onlinePayment: onlinePaymentEnabled(),
   };
 }
 
@@ -81,14 +88,31 @@ export async function publicStaff(tx: Tx, serviceId?: string) {
     .filter((p) => (serviceId ? p.serviceIds.includes(serviceId) : p.serviceIds.length > 0));
 }
 
-export const publicAvailability = availability;
+/** Expired payment holds are released first, so their time shows as free. */
+export async function publicAvailability(tx: Tx, query: Parameters<typeof availability>[1]) {
+  await expireHolds(tx);
+  return availability(tx, query);
+}
+
+export type PublicBookingCreated = {
+  booking: PublicBookingDto;
+  /** Absent while payment is due: the code is shown and emailed once paid. */
+  manageToken?: string;
+  manageTokenEmailed: boolean;
+  /** Present when the customer must now pay on `paymentUrl` (LINE Pay). */
+  payment?: { orderId: string; paymentUrl: string };
+};
 
 /**
  * Books an offered slot. Without a staff member, the first one free at that start (display order) is
- * assigned. A slot taken meanwhile answers 409 SLOT_UNAVAILABLE or BOOKING_CONFLICT.
+ * assigned. A slot taken meanwhile answers 409 SLOT_UNAVAILABLE or BOOKING_CONFLICT. A priced service
+ * with online payment on is held awaiting_payment and answered with LINE Pay's payment page, plus a
+ * receipt cookie for this browser (`cookie`).
  */
-export async function bookPublic(ctx: Ctx, input: z.infer<typeof CreatePublicBooking>) {
+export async function bookPublic(ctx: Ctx, input: z.infer<typeof CreatePublicBooking>): Promise<PublicBookingCreated & { cookie?: string }> {
+  await expireHolds(ctx.tx);
   const settings = await getSettings(ctx.tx);
+  const pay = await paymentFor(ctx.tx, input.serviceId);
   const start = new Date(input.start);
   const date = toZoned(start, settings.timezone).date;
   const { slots } = await availability(ctx.tx, { serviceId: input.serviceId, from: date, to: date, staffId: input.staffId });
@@ -97,9 +121,13 @@ export async function bookPublic(ctx: Ctx, input: z.infer<typeof CreatePublicBoo
   const token = randomBytes(32).toString('base64url');
   const { id, manageTokenEmailed } = await createBooking(ctx, {
     serviceId: input.serviceId, staffId: slot.staffId, start, customer: input.customer,
-    status: settings.requireConfirmation ? 'pending' : 'confirmed', source: 'public', note: input.note,
+    status: pay ? 'awaiting_payment' : settings.requireConfirmation ? 'pending' : 'confirmed', source: 'public', note: input.note,
     manageTokenHash: hashToken(token), manageToken: token,
   });
+  if (pay) {
+    const { orderId, paymentUrl, cookie } = await startPayment(ctx, pay, id, token);
+    return { booking: await view(ctx.tx, await byId(ctx.tx, id)), manageTokenEmailed: false, payment: { orderId, paymentUrl }, cookie };
+  }
   // Conservative: only promise the email when this request gave an address to send it to.
   return { booking: await view(ctx.tx, await byId(ctx.tx, id)), manageToken: token, manageTokenEmailed: manageTokenEmailed && !!input.customer.email };
 }
@@ -141,14 +169,15 @@ async function byToken(tx: Tx, token: string): Promise<Booking> {
   return row;
 }
 
-async function byId(tx: Tx, id: string): Promise<Booking> {
+export async function byId(tx: Tx, id: string): Promise<Booking> {
   const [row] = await tx.select().from(bookings).where(eq(bookings.id, id));
   return row!;
 }
 
-async function view(tx: Tx, b: Booking): Promise<PublicBookingDto> {
+export async function view(tx: Tx, b: Booking): Promise<PublicBookingDto> {
   const { timezone, cancelCutoffMinutes } = await getSettings(tx);
   const [person] = await tx.select({ id: staff.id, displayName: staff.displayName }).from(staff).where(eq(staff.id, b.staffId));
+  const [payment] = await tx.select({ status: payments.status, amount: payments.amount, refundedAmount: payments.refundedAmount }).from(payments).where(eq(payments.bookingId, b.id));
   const deadline = new Date(b.period.start.getTime() - cancelCutoffMinutes * MINUTE);
   return {
     id: b.id, serviceName: b.serviceName, staff: person!, start: b.period.start, end: b.period.end,
@@ -156,5 +185,6 @@ async function view(tx: Tx, b: Booking): Promise<PublicBookingDto> {
     status: b.status, priceAmount: b.priceAmount, currency: b.currency as Currency,
     cancellable: ACTIVE_STATUSES.includes(b.status) && Date.now() <= deadline.getTime(),
     cancelDeadlineLocal: formatLocalDateTime(deadline, timezone),
+    paymentStatus: publicPaymentStatus(payment),
   };
 }

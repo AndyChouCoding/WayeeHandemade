@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { addDays, daysBetween, formatLocalDateTime, fromZoned } from '../shared/time.ts';
+import { ACTIVE_STATUSES } from './bookings.ts';
 import { availableSlots, workingTime, type Span, type StaffSchedule } from './availability-engine.ts';
 import { bookings, scheduleExceptions, services, staff, staffServices, workingHours } from './db/schema.ts';
 import type { Tx } from './db/client.ts';
@@ -62,7 +63,7 @@ async function loadSchedules(tx: Tx, ids: string[], from: string, to: string, ti
     sql`${scheduleExceptions.period} && ${window}::tstzrange`,
   ));
   const rows = await tx.select({ staffId: bookings.staffId, blocked: bookings.blockedPeriod }).from(bookings).where(and(
-    inArray(bookings.staffId, ids), inArray(bookings.status, ['pending', 'confirmed']), sql`${bookings.blockedPeriod} && ${window}::tstzrange`,
+    inArray(bookings.staffId, ids), inArray(bookings.status, [...ACTIVE_STATUSES]), sql`${bookings.blockedPeriod} && ${window}::tstzrange`,
   ));
   const span = (p: { start: Date; end: Date }): Span => ({ start: p.start.getTime(), end: p.end.getTime() });
   return ids.map((id) => ({

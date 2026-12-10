@@ -20,6 +20,8 @@ export const PERMISSION_REGISTRY = {
   schedule: { read: 'viewer', write: 'editor' },
   booking: { read: 'viewer', write: 'editor' },
   customer: { read: 'viewer', write: 'editor' },
+  // Online payments are read with their booking (booking:read); refunds move money.
+  payment: { refund: 'admin' },
 } as const satisfies Record<string, Record<string, Role>>;
 
 type Registry = typeof PERMISSION_REGISTRY;
