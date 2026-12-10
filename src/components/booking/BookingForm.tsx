@@ -6,7 +6,8 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { addDays, bookingNote, bookingRequest, BookingError, errorMessage, formatPrice, localDate, type Availability, type Catalog, type CreatedBooking } from '@/lib/booking';
+import Link from '@mui/material/Link';
+import { addDays, bookingNote, bookingRequest, BookingError, errorMessage, formatPrice, localDate, paysOnline, safePaymentUrl, type Availability, type Catalog, type CreatedBooking } from '@/lib/booking';
 import LineButton from '../LineButton';
 import Split from '../Split';
 import Wrap, { secPadding } from '../Wrap';
@@ -36,6 +37,8 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
   const [created, setCreated] = useState<CreatedBooking>();
   const [copied, setCopied] = useState(false);
   const service = services.find((s) => s.id === serviceId);
+  const payOnline = paysOnline(tenant, service);
+  const [redirecting, setRedirecting] = useState(false);
   const providers = staff.filter((s) => s.serviceIds.includes(serviceId));
   const lastDate = addDays(today, tenant.maxAdvanceDays);
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today && date <= lastDate;
@@ -80,9 +83,19 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
     submitting.current = true;
     setBusy(true); setMessage('');
     try {
-      setCreated(await bookingRequest<CreatedBooking>('bookings', {
+      const result = await bookingRequest<CreatedBooking>('bookings', {
         body: { serviceId, staffId: slot.staffId, start: slot.start, customer: { name, email, ...(phone ? { phone } : {}) }, note },
-      }));
+        // The answer may set the LINE Pay receipt cookie that shows the code after payment.
+        credentials: 'same-origin',
+      });
+      if (result.payment) {
+        const target = safePaymentUrl(result.payment.paymentUrl, window.location.href);
+        if (!target) { setMessage('付款頁面網址異常，預約未完成。請聯絡工作室。'); return; }
+        setRedirecting(true);
+        window.location.assign(target);
+        return;
+      }
+      setCreated(result);
     } catch (error) {
       setMessage(errorMessage(error, 'book'));
       if (error instanceof BookingError && error.status === 409) { setSelected(''); setRevision((n) => n + 1); }
@@ -90,7 +103,7 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
   }
 
   async function copyManageToken() {
-    if (!created) return;
+    if (!created?.manageToken) return;
     try { await navigator.clipboard.writeText(created.manageToken); setCopied(true); }
     catch { setMessage('無法自動複製，請手動選取管理碼。'); }
   }
@@ -98,7 +111,7 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
   const form = created ? <Stack spacing={3} role="status">
     <Alert severity="success">{created.booking.status === 'pending' ? '預約已送出，等待工作室確認。' : '預約成功。'}</Alert>
     <BookingSummary booking={created.booking} />
-    <TextField label="預約管理碼" value={created.manageToken} slotProps={{ input: { readOnly: true } }} />
+    <TextField label="預約管理碼" value={created.manageToken ?? ''} slotProps={{ input: { readOnly: true } }} />
     <LineButton onClick={() => void copyManageToken()}>{copied ? '已複製管理碼' : '複製管理碼'}</LineButton>
     {message && <Alert severity="warning">{message}</Alert>}
     {created.manageTokenEmailed && <Alert severity="info">管理碼也已寄到您填寫的信箱，請留意收信（也可能在垃圾郵件匣）。</Alert>}
@@ -110,6 +123,7 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
       {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
     </TextField>
     {service && <Typography sx={{ gridColumn: '1 / -1' }}>服務費用：{formatPrice(service.priceAmount, service.currency)} · {service.durationMin} 分鐘（多人費用另行確認）</Typography>}
+    {payOnline && <Alert severity="info" sx={{ gridColumn: '1 / -1' }}>此服務須以 LINE Pay 全額付款（一人份），付款完成才算預約成功；20 分鐘內未完成付款，時段將會釋出。取消與退款方式請見<Link href="/refund-policy">退款政策</Link>。</Alert>}
     <TextField variant="standard" select label="老師" value={staffId} disabled={busy} onChange={(e) => { setStaffId(e.target.value); setSelected(''); }} slotProps={menuProps} sx={fieldSx}>
       <option value="">不限老師</option>{providers.map((s) => <option key={s.id} value={s.id}>{s.displayName}{s.title ? ` · ${s.title}` : ''}</option>)}
     </TextField>
@@ -138,7 +152,7 @@ export default function BookingForm({ catalog, preferredServiceId }: { catalog: 
     <TextField variant="standard" label="想說的話" name="message" multiline minRows={3} disabled={busy} slotProps={{ htmlInput: { maxLength: 900 } }} sx={{ ...fieldSx, gridColumn: '1 / -1' }} />
     <Stack spacing={2} sx={{ gridColumn: '1 / -1' }}>
       {message && <Alert severity="warning">{message}</Alert>}
-      <LineButton type="submit" disabled={busy || !slot}>{busy ? '正在送出…' : '送出預約'}</LineButton>
+      <LineButton type="submit" disabled={busy || redirecting || !slot}>{redirecting ? '正在前往 LINE Pay…' : busy ? '正在送出…' : payOnline ? '送出並前往 LINE Pay 付款' : '送出預約'}</LineButton>
       <Typography variant="body2">{tenant.requireConfirmation ? '送出後由工作室確認預約。' : '送出後以系統回覆的預約結果為準。'} 線上取消須在開始前 {tenant.cancelCutoffMinutes} 分鐘完成。</Typography>
     </Stack>
   </Box>;

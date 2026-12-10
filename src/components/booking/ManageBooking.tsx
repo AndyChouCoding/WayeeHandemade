@@ -125,7 +125,7 @@ export default function ManageBooking() {
     {message && <Alert severity={message.includes('成功') || message.includes('已取消') ? 'success' : 'info'} role="status">{message}</Alert>}
     <Dialog open={!!cancelTarget} onClose={() => { if (!busy) setCancelTarget(undefined); }} aria-labelledby="cancel-title" fullWidth maxWidth="sm">
       <DialogTitle id="cancel-title">確定要取消預約？</DialogTitle>
-      <DialogContent><TextField label="取消原因（選填）" fullWidth multiline value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} sx={{ mt: 1 }} /></DialogContent>
+      <DialogContent>{cancelTarget?.paymentStatus === 'paid' && <Alert severity="info" sx={{ mb: 2 }}>這筆預約已以 LINE Pay 付款。取消後，退款由工作室確認後原路退回，詳見<a href="/refund-policy">退款政策</a>。</Alert>}<TextField label="取消原因（選填）" fullWidth multiline value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} sx={{ mt: 1 }} /></DialogContent>
       <DialogActions><LineButton disabled={busy} onClick={() => setCancelTarget(undefined)}>保留預約</LineButton><LineButton disabled={busy} onClick={() => void cancelBooking()}>{busy ? '取消中…' : '確定取消'}</LineButton></DialogActions>
     </Dialog>
   </Stack>;

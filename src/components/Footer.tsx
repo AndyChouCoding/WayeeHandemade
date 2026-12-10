@@ -90,6 +90,7 @@ export default function Footer() {
           <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px 24px', '& a': { color: 'sky.muted', textDecoration: 'underline' } }}>
             <Link href="/booking#faq">常見問題</Link>
             <Link href="/shop#notice">購物須知</Link>
+            <Link href="/refund-policy">付款與退款政策</Link>
             <Link href="/admin">商家後台</Link>
           </Box>
         </Box>

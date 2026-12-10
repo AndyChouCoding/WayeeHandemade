@@ -1,6 +1,8 @@
 export type Tenant = {
   name: string; slug: string; timezone: string; currency: string;
   minLeadMinutes: number; maxAdvanceDays: number; cancelCutoffMinutes: number; requireConfirmation: boolean;
+  /** Priced TWD services are paid with LINE Pay before the booking counts (absent: older API, off). */
+  onlinePayment?: boolean;
 };
 /** imageUrl: the service's photo uploaded in the admin (null or absent when there is none). */
 export type Service = { id: string; name: string; description: string; durationMin: number; priceAmount: number; currency: string; imageUrl?: string | null };
@@ -10,11 +12,20 @@ export type Availability = { timezone: string; slots: Slot[] };
 export type Booking = {
   id: string; serviceName: string; staff: { id: string; displayName: string };
   start: string; end: string; startLocal: string; endLocal: string;
-  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show' | 'awaiting_payment';
   priceAmount: number; currency: string; cancellable: boolean; cancelDeadlineLocal: string;
+  /** LINE Pay payment of the booking; null or absent when it was not paid online. */
+  paymentStatus?: 'unpaid' | 'paid' | 'partially_refunded' | 'refunded' | null;
 };
-/** manageTokenEmailed: the API will also email the code (older API versions omit it). */
-export type CreatedBooking = { booking: Booking; manageToken: string; manageTokenEmailed?: boolean };
+/**
+ * manageTokenEmailed: the API will also email the code (older API versions omit it).
+ * payment: the booking is held until paid on `paymentUrl`; the code comes after payment.
+ */
+export type CreatedBooking = { booking: Booking; manageToken?: string; manageTokenEmailed?: boolean; payment?: { orderId: string; paymentUrl: string } };
+export type PaymentResult = {
+  state: 'waiting' | 'processing' | 'paid' | 'cancelled' | 'expired' | 'failed';
+  booking?: Booking; manageToken?: string; manageTokenEmailed?: boolean;
+};
 export type RecoveryChallenge = { challengeId: string; expiresInSeconds: number };
 export type RecoveryResult = { sessionToken: string; expiresInSeconds: number; bookings: Booking[] };
 export type Catalog = { tenant: Tenant; services: Service[]; staff: Staff[] };
@@ -38,6 +49,8 @@ export function errorMessage(error: unknown, action: 'read' | 'book' | 'manage' 
     if (error.status === 409) return '這個時段剛被預約，請重新選擇可預約時段。';
     if (error.status === 400) return '資料格式不正確，請檢查姓名、Email 與預約內容。';
     if (error.code === 'NOT_CONFIGURED') return '線上預約尚未設定完成，請聯絡工作室。';
+    if (error.code === 'PAYMENT_UNAVAILABLE') return '目前無法連線到 LINE Pay，預約未成立，請稍後再試。';
+    if (error.code === 'PAYMENT_NOT_CONFIGURED') return '線上付款尚未設定完成，請聯絡工作室。';
     if (error.code === 'RECOVERY_CODE_INVALID') return '驗證碼無效或已過期，請重新確認或再次申請。';
     if (error.code === 'RECOVERY_SESSION_INVALID') return '查詢時效已過，請重新驗證。';
   }
@@ -47,14 +60,15 @@ export function errorMessage(error: unknown, action: 'read' | 'book' | 'manage' 
 }
 
 /** No automatic retries: a timed-out mutation may already have succeeded. */
-export async function bookingRequest<T>(path: string, options: { body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+/** credentials: 'same-origin' only for the booking and payment-result calls (LINE Pay receipt cookie). */
+export async function bookingRequest<T>(path: string, options: { body?: unknown; signal?: AbortSignal; credentials?: RequestCredentials } = {}): Promise<T> {
   const timeout = AbortSignal.timeout(options.body === undefined ? 8_000 : 20_000);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   const response = await fetch(`/api/booking/${path}`, {
     method: options.body === undefined ? 'GET' : 'POST',
     headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    cache: 'no-store', credentials: 'omit', signal,
+    cache: 'no-store', credentials: options.credentials ?? 'omit', signal,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new BookingError(response.status, typeof data?.code === 'string' ? data.code : 'REQUEST_FAILED');
@@ -88,5 +102,24 @@ export function bookingNote(people: number, message: string): string {
 }
 
 export const bookingStatuses: Record<Booking['status'], string> = {
-  pending: '待工作室確認', confirmed: '已確認', cancelled: '已取消', completed: '已完成', no_show: '未到場',
+  awaiting_payment: '待付款', pending: '待工作室確認', confirmed: '已確認', cancelled: '已取消', completed: '已完成', no_show: '未到場',
 };
+
+export const paymentStatuses: Record<NonNullable<Booking['paymentStatus']>, string> = {
+  unpaid: '未付款', paid: '已以 LINE Pay 付款', partially_refunded: '已部分退款', refunded: '已退款',
+};
+
+/** Whether booking this service sends the customer to LINE Pay first. */
+export const paysOnline = (tenant: Tenant, service: Service | undefined) =>
+  !!tenant.onlinePayment && !!service && service.priceAmount > 0 && service.currency === 'TWD';
+
+/** The payment page from the API: LINE Pay only (or this site's development mock). */
+export function safePaymentUrl(url: string, here: string): string | undefined {
+  try {
+    const parsed = new URL(url, here);
+    if (parsed.origin === new URL(here).origin && parsed.pathname === '/api/booking/payment/linepay/mock') return parsed.toString();
+    return parsed.protocol === 'https:' && (parsed.hostname === 'line.me' || parsed.hostname.endsWith('.line.me')) ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
