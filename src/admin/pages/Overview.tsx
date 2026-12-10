@@ -10,6 +10,7 @@ import LineButton from '../components/LineButton';
 import SectionHeading from '../components/SectionHeading';
 import { ROLE_LABELS } from '../labels';
 import { useSession } from '../session';
+import RefundPending from './RefundPending';
 
 export default function Overview({ onRenamed }: { onRenamed: () => void }) {
   const { me, can } = useSession();
@@ -84,6 +85,8 @@ export default function Overview({ onRenamed }: { onRenamed: () => void }) {
           </Box>
         </Stack>
       )}
+
+      {can('booking:read') && <RefundPending />}
 
       <ChangePassword />
     </>

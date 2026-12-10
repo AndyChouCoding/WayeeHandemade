@@ -30,6 +30,7 @@ const SNAP = 15;
 const CLICK_SLOP = 4;
 
 export const STATUS_STYLE: Record<BookingStatus, { bg: string; border: string; text: string }> = {
+  awaiting_payment: { bg: '#F3ECF7', border: '#7D5A94', text: '#3F2A4D' },
   pending: { bg: '#FFF6E0', border: '#C98A1B', text: '#5C4100' },
   confirmed: { bg: '#D3E4EF', border: '#2F4A63', text: '#1E2833' },
   completed: { bg: '#E3EFE3', border: '#4E7A55', text: '#24402A' },

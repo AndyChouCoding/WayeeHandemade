@@ -13,9 +13,13 @@ import ErrorText from '../../components/ErrorText';
 import LineButton from '../../components/LineButton';
 import { BOOKING_STATUS_LABELS } from '../../labels';
 import { STATUS_STYLE } from './CalendarGrid';
+import PaymentPanel from './PaymentPanel';
 
 /** The status changes the API allows from each status (bookings.service.ts TRANSITIONS). */
-const NEXT: Record<BookingStatus, { to: Exclude<BookingStatus, 'pending'>; label: string; danger?: boolean }[]> = {
+type Target = Exclude<BookingStatus, 'pending' | 'awaiting_payment'>;
+const NEXT: Record<BookingStatus, { to: Target; label: string; danger?: boolean }[]> = {
+  // Confirmed by LINE Pay once paid; the studio may only release the hold.
+  awaiting_payment: [{ to: 'cancelled', label: '取消預約', danger: true }],
   pending: [
     { to: 'confirmed', label: '確認' },
     { to: 'cancelled', label: '取消預約', danger: true },
@@ -68,14 +72,19 @@ export default function BookingDetail({ id, staff, members, editable, onClose, o
     }
   }
 
-  async function changeStatus(to: Exclude<BookingStatus, 'pending'>, label: string, danger?: boolean) {
-    if (danger && !(await confirm({ title: `確定要${label}？`, confirmLabel: label, danger: true }))) return;
+  async function changeStatus(to: Target, label: string, danger?: boolean) {
+    const paid = to === 'cancelled' && booking?.payment?.status === 'paid';
+    if (danger && !(await confirm({ title: `確定要${label}？`, message: paid ? '這筆預約已以 LINE Pay 付款；取消後請在下方付款區塊處理退款。' : undefined, confirmLabel: label, danger: true }))) return;
     await act(() => api.changeBookingStatus(id, to));
   }
 
   const staffName = (sid: string | null) => staff.find((s) => s.id === sid)?.displayName ?? '—';
   const actor = (e: BookingEvent) => (e.actorUserId ? (members.find((m) => m.userId === e.actorUserId)?.name ?? '成員') : '顧客（線上）');
   const active = booking && (booking.status === 'pending' || booking.status === 'confirmed');
+  const updated = (b: Detail) => {
+    setBooking(b);
+    onChanged();
+  };
 
   return (
     <Drawer anchor="right" open onClose={onClose} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 420 }, bgcolor: 'sky.bg', p: 3 } } }}>
@@ -110,6 +119,8 @@ export default function BookingDetail({ id, staff, members, editable, onClose, o
             <dt>來源</dt>
             <dd>{booking.source === 'public' ? '線上預約' : '後台'}</dd>
           </Box>
+
+          {booking.payment && <PaymentPanel booking={booking} members={members} onUpdated={updated} />}
 
           {editable && NEXT[booking.status].length > 0 && (
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>

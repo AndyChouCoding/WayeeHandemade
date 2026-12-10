@@ -18,6 +18,11 @@ const CODE_TEXT: Record<string, string> = {
   IN_USE: '已有預約使用，無法刪除；請改為停用',
   BOOKING_UNAVAILABLE: '無法建立預約；若是停用顧客，請先到顧客頁重新啟用',
   CURRENCY_IN_USE: '已有服務以目前幣別定價，無法變更幣別；請先刪除所有服務',
+  REFUND_TOO_LARGE: '退款金額超過可退款餘額',
+  REFUND_DECLINED: 'LINE Pay 拒絕這筆退款（可能已超過退款期限或已退款），請到 LINE Pay 商家中心確認',
+  REFUND_UNKNOWN: 'LINE Pay 沒有回應，退款結果不明。請先到 LINE Pay 商家中心確認是否已退款，再決定是否重試',
+  PAYMENT_NOT_PAID: '這筆付款尚未完成，無法退款',
+  PAYMENT_NOT_CONFIGURED: 'LINE Pay 尚未設定完成，請檢查環境變數',
 };
 
 export function errorMessage(err: unknown): string {

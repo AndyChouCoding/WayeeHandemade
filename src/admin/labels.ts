@@ -39,6 +39,13 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'booking.rescheduled': '預約改期',
   'booking.status_changed': '變更預約狀態',
   'booking.note_changed': '修改預約備註',
+  'payment.requested': '建立 LINE Pay 付款',
+  'payment.paid': 'LINE Pay 付款完成',
+  'payment.failed': 'LINE Pay 付款失敗',
+  'payment.cancelled': '取消 LINE Pay 付款',
+  'payment.expired': 'LINE Pay 付款逾時',
+  'payment.refunded': 'LINE Pay 退款',
+  'payment.refund_closed': '標記不再退款',
   'schedule.exception_added': '新增休假／公休',
   'schedule.exception_removed': '刪除休假／公休',
 };
@@ -48,9 +55,18 @@ export const WEEKDAY_LABELS = ['週日', '週一', '週二', '週三', '週四',
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export const BOOKING_STATUS_LABELS = {
+  awaiting_payment: '待付款',
   pending: '待確認',
   confirmed: '已確認',
   cancelled: '已取消',
   completed: '已完成',
   no_show: '未到',
+} as const;
+
+export const PAYMENT_STATUS_LABELS = {
+  requested: '等待付款',
+  paid: '已付款',
+  failed: '付款失敗',
+  cancelled: '已取消付款',
+  expired: '付款逾時',
 } as const;

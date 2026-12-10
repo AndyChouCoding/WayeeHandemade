@@ -66,7 +66,7 @@ export type ScheduleExceptionInput = Pick<ScheduleException, 'staffId' | 'kind' 
 
 export type Customer = { id: string; name: string; phone: string | null; email: string | null; note: string; active: boolean; hasBookings: boolean; createdAt: string };
 export type CustomerInput = Pick<Customer, 'name' | 'phone' | 'email' | 'note'>;
-export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';
+export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show' | 'awaiting_payment';
 export type Booking = {
   id: string;
   serviceName: string;
@@ -98,7 +98,23 @@ export type BookingEvent = {
   reason: string;
   createdAt: string;
 };
-export type BookingDetail = Booking & { events: BookingEvent[] };
+/** LINE Pay payment of a booking (amounts in whole TWD). */
+export type Payment = {
+  orderId: string;
+  transactionId: string | null;
+  status: 'requested' | 'paid' | 'failed' | 'cancelled' | 'expired';
+  amount: number;
+  currency: Currency;
+  refundedAmount: number;
+  refundableAmount: number;
+  paidAt: string | null;
+  failureCode: string | null;
+  refundClosedAt: string | null;
+  refundPending: boolean;
+  refunds: { amount: number; reason: string; actorUserId: string | null; createdAt: string }[];
+};
+export type RefundPending = { bookingId: string; serviceName: string; customerName: string; startLocal: string; amount: number; refundableAmount: number; currency: Currency };
+export type BookingDetail = Booking & { events: BookingEvent[]; payment: Payment | null };
 export type NewBooking = {
   serviceId: string;
   staffId: string;
@@ -216,7 +232,10 @@ export const api = {
   createBooking: (input: NewBooking) => request<BookingDetail>('POST', '/bookings', input),
   rescheduleBooking: (id: string, input: { start: string; staffId?: string; reason?: string }) =>
     request<BookingDetail>('POST', `/bookings/${id}/reschedule`, input),
-  changeBookingStatus: (id: string, status: Exclude<BookingStatus, 'pending'>, reason?: string) =>
+  refundBooking: (id: string, amount: number, reason?: string) => request<BookingDetail>('POST', `/bookings/${id}/refund`, { amount, reason }),
+  closeRefund: (id: string, reason?: string) => request<BookingDetail>('POST', `/bookings/${id}/refund/close`, { reason }),
+  refundPending: () => request<RefundPending[]>('GET', '/payments/refund-pending'),
+  changeBookingStatus: (id: string, status: Exclude<BookingStatus, 'pending' | 'awaiting_payment'>, reason?: string) =>
     request<BookingDetail>('POST', `/bookings/${id}/status`, { status, reason }),
   updateBookingNote: (id: string, note: string) => request<BookingDetail>('PATCH', `/bookings/${id}`, { note }),
   workingTime: (from: string, to: string, staffId?: string) =>
