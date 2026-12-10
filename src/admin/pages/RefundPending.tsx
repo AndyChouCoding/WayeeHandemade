@@ -28,7 +28,9 @@ export default function RefundPending() {
       .catch(() => {});
   }, [load, can]);
 
-  if (!items?.length && !error) return null;
+  // The detail stays open after its refund decision empties the list.
+  const detail = opened && <BookingDetail id={opened} staff={staff} members={members} editable={can('booking:write')} onClose={() => setOpened(null)} onChanged={() => void load()} />;
+  if (!items?.length && !error) return detail || null;
   return (
     <Box sx={{ mt: 6 }} aria-label="待退款">
       <Typography sx={{ mb: 1, letterSpacing: '.16em' }}>待處理退款（{items?.length ?? 0}）</Typography>
@@ -45,7 +47,7 @@ export default function RefundPending() {
           </Button>
         </Box>
       ))}
-      {opened && <BookingDetail id={opened} staff={staff} members={members} editable={can('booking:write')} onClose={() => setOpened(null)} onChanged={() => void load()} />}
+      {detail}
     </Box>
   );
 }
