@@ -12,11 +12,13 @@
 | `/shop/[id]` | 商品頁：圖片、規格與 LINE 詢問入口 |
 | `/booking` | 預約：API 服務資料、老師、可預約時段、建立預約、常見問題 |
 | `/booking/manage` | 憑管理碼查詢，或經 Email 驗證後找回並取消預約 |
+| `/booking/payment` | LINE Pay 付款完成後的結果頁（顯示管理碼） |
+| `/refund-policy` | 付款與退款政策（草稿，內容須由工作室確認） |
 | `/admin` | 商家後台（本站自有）；預約管理為 `/admin#/calendar`，重設密碼為 `/admin/reset-password` |
 | `/journal` | 日誌：精選文章、標籤篩選、文章列表 |
 | `/journal/[slug]` | 文章頁 |
 
-> 商品目前為展示與 LINE 詢問，尚未提供購物車或線上付款。預約、內容與後台都由本站自己的後端（Next.js Route Handlers + PostgreSQL）提供，不再依賴共用的 AndyStudio 平台；正式啟用需要資料庫、寄信服務，以及在後台建立服務與老師排班。
+> 商品目前為展示與 LINE 詢問，尚未提供購物車或線上付款（收費課程預約可用 LINE Pay 付款，見下方「LINE Pay 付款」）。預約、內容與後台都由本站自己的後端（Next.js Route Handlers + PostgreSQL）提供，不再依賴共用的 AndyStudio 平台；正式啟用需要資料庫、寄信服務，以及在後台建立服務與老師排班。
 
 ## 開發
 
@@ -81,10 +83,10 @@ e2e/                # Playwright
 | --- | --- |
 | `/api/booking/*` | 前台公開預約（與舊代理相同的路徑與回應格式） |
 | `/api/admin/*` | 後台 API（需登入；只接受本站帶 `X-Admin-Client` 的請求） |
-| `/api/cron/maintenance` | 排程：寄出到期通知（含前一天提醒）、清除過期資料；需 `CRON_SECRET` |
+| `/api/cron/maintenance` | 排程：結束逾時的付款保留、向 LINE Pay 補查結果不明的付款、寄出到期通知（含前一天提醒）、清除過期資料；需 `CRON_SECRET` |
 | `/api/media/*` | 本機開發的圖片（正式環境使用 Vercel Blob） |
 
-公開預約端點：`studio`、`services`、`staff`、`availability`（GET）；`bookings`、`manage`、`manage/cancel`、`recovery/request`、`recovery/verify`、`recovery/bookings`、`recovery/cancel`（POST）。
+公開預約端點：`studio`、`services`、`staff`、`availability`（GET）；`bookings`、`manage`、`manage/cancel`、`recovery/request`、`recovery/verify`、`recovery/bookings`、`recovery/cancel`、`payment/result`（POST）；LINE Pay 導回用的 `payment/linepay/confirm`、`payment/linepay/cancel`（GET）。
 
 - 環境變數見 `.env.example`；全部只在伺服器讀取，不得使用 `NEXT_PUBLIC_`。
 - 防重複預約由資料庫排除約束（`bookings_no_overlap`）保證；並發請求也只會有一筆成功。
@@ -94,11 +96,22 @@ e2e/                # Playwright
 
 - 預約時間使用 API 提供的 UTC start，畫面採商家時區；TWD／JPY 為整數元，其他支援幣別以兩位 minor unit 換算。
 - 人數只寫入 note，不會預留團體容量或乘算價格；團體名額與費用須工作室確認。
-- 取得管理碼後請使用者自行保存。管理碼只存在頁面記憶體與 POST body，不寫入網址、localStorage 或 sessionStorage；預約結束後後端拒絕查詢。
+- 取得管理碼後請使用者自行保存。管理碼只存在頁面記憶體與 POST body，不寫入網址、localStorage 或 sessionStorage；預約結束後後端拒絕查詢。LINE Pay 付款期間，管理碼以 `MANAGE_TOKEN_KEY` 加密後存在 HttpOnly、`SameSite=Lax`、`Path=/api/booking` 的付款收據 cookie，付款完成後只有同一個瀏覽器能在結果頁看到；同時隨確認信寄出。
 - 遺失管理碼時須輸入姓名與 Email 或電話；後端不透露是否吻合，只把一次性驗證碼寄到預約保存的 Email。短效復原 session 只保留在頁面記憶體。
 - 409 會刷新時段；建立預約不自動重試。網路／伺服器錯誤可能發生在預約已成立之後，畫面會提示先聯絡工作室確認，避免重複預約。
 - 公開端點限制固定路徑與參數，回應 no-store；寫入需同源（Origin／Sec-Fetch-Site）、JSON 且 8 KB 以內。
 - 限流：每個用戶端 IP 每小時建立預約 10 次、管理操作 30 次、復原操作 60 次（失敗亦計次），另有全站上限；同一聯絡資料 15 分鐘內最多 3 次驗證碼申請、每個驗證碼最多 5 次嘗試。用戶端 IP 只在 Vercel（自動）或設定 `TRUST_PROXY=true` 的可信代理後方，取 `X-Forwarded-For` 最右邊的公網位址；否則全部共用一個計數。
+
+## LINE Pay 付款
+
+設定 `LINE_PAY_CHANNEL_ID` 與 `LINE_PAY_CHANNEL_SECRET` 後啟用（另需 `SITE_URL`、`MANAGE_TOKEN_KEY`；只設一半會以 503 拒絕收費預約，不會變成免付款）。`LINE_PAY_ENV`：`sandbox`（預設）、`production`，或只供開發／E2E 使用的 `mock`（正式 build 拒絕）。
+
+- 範圍：價格大於 0 的 TWD 課程，線上預約須以 LINE Pay（Online API v3）付全額；免費課程、未啟用 LINE Pay、後台建立的預約維持原流程。商品結帳尚未提供。
+- 流程：送出預約 → 預約為「待付款」並保留時段 20 分鐘 → 導向 LINE Pay → 導回 `/api/booking/payment/linepay/confirm` → 伺服器以資料庫中的金額呼叫 Confirm（一次）→ 預約「已確認」並寄確認信 → `/booking/payment` 顯示管理碼。付款成功一律直接確認，不經「需人工確認」設定。
+- 取消或逾時：在 LINE Pay 取消、或 20 分鐘內未付款，預約取消並釋出時段，不寄信、不扣款；保留結束後才導回的付款不會被請款。
+- 結果不明：Confirm 逾時或暫時錯誤時，以 Check API 查詢後處理；仍不明的由排程補查（Hobby 方案排程一天一次，補查會延後）。已呼叫 Confirm 的付款不會被逾時規則直接取消。
+- 退款：已付款的預約被取消後，列在後台「商家資訊」的待處理退款；在預約詳情可部分或全額退款（LINE Pay Refund API），或標記不再退款。需要 `payment:refund` 權限（管理員以上），並寫入操作紀錄。退款結果不明時不記錄，請先到 LINE Pay 商家中心確認再重試。
+- 本機開發：`.env.local` 設 `LINE_PAY_ENV=mock`，付款頁為本站的模擬頁；`npm run test:e2e` 預設使用 mock。
 
 ## 商家後台
 
@@ -112,7 +125,7 @@ e2e/                # Playwright
 1. **資料庫**：在 Vercel Marketplace 建立 Neon（或其他 Postgres）。`DATABASE_URL` 用 pooled 連線字串，`MIGRATION_DATABASE_URL` 用 direct 連線字串。
 2. **圖片**：建立 Vercel Blob store 並連到專案（自動加入 `BLOB_READ_WRITE_TOKEN`）。單張上限 4 MiB。
 3. **寄信**：選擇 SMTP 服務（例如 Resend），設定 `SMTP_URL`、`MAIL_FROM`；寄件網域需完成 SPF／DKIM（建議加上 DMARC）。
-4. **其他環境變數**：`SITE_URL`（正式網址）、`MANAGE_TOKEN_KEY`（`openssl rand -hex 32`）、`CRON_SECRET`（`openssl rand -hex 24`）。不要設定 `COOKIE_SECURE=false`。
+4. **其他環境變數**：`SITE_URL`（正式網址）、`MANAGE_TOKEN_KEY`（`openssl rand -hex 32`）、`CRON_SECRET`（`openssl rand -hex 24`）。不要設定 `COOKIE_SECURE=false`。LINE Pay：`LINE_PAY_CHANNEL_ID`、`LINE_PAY_CHANNEL_SECRET`、`LINE_PAY_ENV`（先 `sandbox` 驗收，再改 `production` 並換成正式 Channel）。
 5. **Migration 與擁有者**：部署前在本機以正式資料庫執行 `MIGRATION_DATABASE_URL=... npm run db:migrate`，再以 `DATABASE_URL=... npm run admin:create` 建立擁有者。
 6. **排程**：`vercel.json` 每小時呼叫 `/api/cron/maintenance`（Hobby 方案只允許每日一次排程，需調整或使用 Pro）。
 7. **自有網域**：在 Vercel 專案 Domains 加入網域，依指示設定 DNS（apex 用 A 記錄、`www` 用 CNAME），憑證自動簽發；完成後更新 `SITE_URL` 與後台「設定」的網站網址。
