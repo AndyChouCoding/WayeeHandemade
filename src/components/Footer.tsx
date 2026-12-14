@@ -91,6 +91,7 @@ export default function Footer() {
             <Link href="/booking#faq">常見問題</Link>
             <Link href="/shop#notice">購物須知</Link>
             <Link href="/refund-policy">付款與退款政策</Link>
+            <Link href="/privacy">隱私權政策</Link>
             <Link href="/admin">商家後台</Link>
           </Box>
         </Box>
