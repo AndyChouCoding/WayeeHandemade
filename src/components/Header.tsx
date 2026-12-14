@@ -64,14 +64,6 @@ export default function Header() {
           ))}
         </Box>
 
-        <Link
-         
-          href="/shop"
-          sx={{ fontSize: 13, letterSpacing: '.2em', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
-        >
-          購物袋（0）
-        </Link>
-
         <IconButton
           onClick={() => setMenu((v) => !v)}
           aria-label={menu ? '關閉選單' : '開啟選單'}

@@ -1,0 +1,21 @@
+# Local development and integration tests only (production uses Vercel + a managed Postgres).
+#   docker compose -f compose.dev.yml up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: wayee
+      POSTGRES_PASSWORD: wayee-dev-only
+      POSTGRES_DB: wayee
+    ports: ['127.0.0.1:55432:5432']
+    volumes: [wayee-dev-pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U wayee -d wayee']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ['127.0.0.1:58025:8025', '127.0.0.1:51025:1025']
+volumes:
+  wayee-dev-pg: {}

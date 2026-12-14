@@ -9,7 +9,7 @@ type Props = { service: Service; last?: boolean };
 export default function ServiceRow({ service, last }: Props) {
   return (
     <Link
-      href={`/booking#${service.id}`}
+      href={`/booking?service=${encodeURIComponent(service.id)}#form`}
       sx={{
         ...rowSx,
         gridTemplateColumns: 'minmax(0,1fr) auto',

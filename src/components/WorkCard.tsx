@@ -5,9 +5,10 @@ import Placeholder from './Placeholder';
 
 type Props = { work: Work; href?: string; tall?: boolean; meta?: boolean };
 
-export default function WorkCard({ work, href = '/works', tall, meta }: Props) {
+export default function WorkCard({ work, href, tall, meta }: Props) {
   return (
-    <Link
+    <Box
+      component={href ? Link : 'article'}
       href={href}
       sx={{
         display: 'flex',
@@ -28,6 +29,6 @@ export default function WorkCard({ work, href = '/works', tall, meta }: Props) {
           </Box>
         )}
       </Box>
-    </Link>
+    </Box>
   );
 }

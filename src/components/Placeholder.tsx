@@ -3,7 +3,7 @@ import Box, { type BoxProps } from '@mui/material/Box';
 type Props = BoxProps & { deep?: boolean; label?: string };
 
 /** Image placeholder block — `.ph` / `.ph-2` in the design. */
-export default function Placeholder({ deep, label = '作品照片', sx, ...props }: Props) {
+export default function Placeholder({ deep, label = '作品影像準備中', sx, ...props }: Props) {
   return (
     <Box
       {...props}

@@ -1,12 +1,21 @@
 {
   "name": "wayee-handmade",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3001",
     "build": "next build",
-    "start": "next start",
-    "lint": "eslint ."
+    "start": "next start -p 3001",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:integration": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=1 test/integration/*.test.mjs",
+    "db:up": "docker compose -f compose.dev.yml -p wayee-dev up -d --wait",
+    "db:down": "docker compose -f compose.dev.yml -p wayee-dev down",
+    "db:migrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-migrate.ts",
+    "admin:create": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/admin-create.ts",
+    "content:import-instagram": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-instagram-content.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",
@@ -15,16 +24,33 @@
     "@emotion/styled": "^11.14.1",
     "@mui/material": "^9.5.0",
     "@mui/material-nextjs": "^9.5.0",
-    "next": "^16.4.2",
+    "@node-rs/argon2": "2.2.2",
+    "@vercel/blob": "2.9.0",
+    "drizzle-orm": "0.45.4",
+    "next": "^16.4.6",
+    "nodemailer": "10.6.2",
+    "pg": "8.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.5",
+    "@types/nodemailer": "8.0.2",
+    "@types/pg": "8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.4.2",
+    "eslint-config-next": "^16.4.6",
     "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
+    }
   }
 }

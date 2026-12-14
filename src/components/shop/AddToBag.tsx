@@ -1,24 +1,32 @@
 'use client';
 
-import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { useState } from 'react';
+import { site } from '@/data/site';
 import LineButton from '../LineButton';
 
-const stepSx = { width: 44, height: 48, fontSize: 18, color: 'sky.ink', '&:disabled': { color: 'sky.line' } } as const;
+export default function AddToBag({ productName }: { productName: string }) {
+  const [copied, setCopied] = useState(false);
+  const [manualText, setManualText] = useState('');
 
-/** Quantity stepper and add-to-bag button — visual only, no cart yet. */
-export default function AddToBag() {
-  const [qty, setQty] = useState(1);
+  async function copyInquiry() {
+    const text = `您好，我想詢問「${productName}」。\n${window.location.origin}${window.location.pathname}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setManualText('');
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setManualText(text);
+    }
+  }
 
-  return (
-    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', border: 1, borderColor: 'sky.line' }}>
-        <ButtonBase aria-label="減少數量" disabled={qty <= 1} onClick={() => setQty((q) => q - 1)} sx={stepSx}>−</ButtonBase>
-        <Box component="output" aria-live="polite" sx={{ minWidth: 32, textAlign: 'center', fontSize: 15 }}>{qty}</Box>
-        <ButtonBase aria-label="增加數量" onClick={() => setQty((q) => q + 1)} sx={stepSx}>+</ButtonBase>
-      </Box>
-      <LineButton sx={{ flex: 1, minWidth: 200 }}>加入購物袋</LineButton>
-    </Box>
-  );
+  return <Stack spacing={2}>
+    <LineButton onClick={copyInquiry}>複製詢問內容</LineButton>
+    {copied && <Typography role="status">已複製商品名稱與網址，可貼到 LINE 對話。</Typography>}
+    {manualText && <TextField label="請手動複製詢問內容" multiline value={manualText} slotProps={{ input: { readOnly: true } }} />}
+    <LineButton href={site.line}>透過 LINE 詢問這件作品</LineButton>
+  </Stack>;
 }
