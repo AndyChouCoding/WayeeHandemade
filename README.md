@@ -125,7 +125,7 @@ e2e/                # Playwright
 
 正式網域：`wayee-studio.com`（Vercel 購買，DNS 由 Vercel 管理）。目前先以 Hobby 方案測試，正式上線前升級 Pro（見下方「Hobby 與 Pro」）。帳號、付款與後台操作由網站擁有者執行，依序：
 
-1. **建立專案**：Vercel → Add New → Project → 匯入 GitHub repo `WayeeHandemade`。Framework 自動偵測為 Next.js，Build／Install 指令不用改；測試期間 Production Branch 設為 `develop`（`main` 尚未包含自有後端等新程式，正式上線時以 release 合併到 `main` 後再改回）。第一次部署前先完成第 2–5 步的環境變數，否則網站會因沒有資料庫而出錯。
+1. **建立專案**：Vercel → Add New → Project → 匯入 GitHub repo `WayeeHandemade`。Framework 自動偵測為 Next.js，Build／Install 指令不用改；Production Branch 用 `main`（正式版本，由 `release/*` 合併而來）；`develop` 等其他分支的推送會產生 Preview 部署。第一次部署前先完成第 2–5 步的環境變數，否則網站會因沒有資料庫而出錯。
 2. **資料庫**：專案 → Storage → 建立 Neon（Postgres），區域選離台灣近的（例如 Singapore）。連到專案後會自動加入連線變數；把 pooled 連線字串設為 `DATABASE_URL`，direct（non-pooled）連線字串記下來給第 6 步用。
 3. **圖片**：專案 → Storage → 建立 Blob store 並連到專案（自動加入 `BLOB_READ_WRITE_TOKEN`）。單張上限 4 MiB。
 4. **寄信**：申請 SMTP 服務（例如 Resend），新增寄件網域 `wayee-studio.com`，把服務提供的 SPF、DKIM（TXT／MX）記錄加到 Vercel → Domains → `wayee-studio.com` → DNS Records，另加 DMARC：`_dmarc` TXT `v=DMARC1; p=none`。驗證通過後設定 `SMTP_URL`（例如 `smtps://resend:API_KEY@smtp.resend.com:465`）與 `MAIL_FROM`（例如 `微雨漫作 <no-reply@wayee-studio.com>`）。
