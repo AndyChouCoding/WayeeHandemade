@@ -14,6 +14,7 @@
 | `/booking/manage` | 憑管理碼查詢，或經 Email 驗證後找回並取消預約 |
 | `/booking/payment` | LINE Pay 付款完成後的結果頁（顯示管理碼） |
 | `/refund-policy` | 付款與退款政策（草稿，內容須由工作室確認） |
+| `/privacy` | 隱私權政策（草稿，內容須由工作室確認） |
 | `/admin` | 商家後台（本站自有）；預約管理為 `/admin#/calendar`，重設密碼為 `/admin/reset-password` |
 | `/journal` | 日誌：精選文章、標籤篩選、文章列表 |
 | `/journal/[slug]` | 文章頁 |
@@ -122,13 +123,34 @@ e2e/                # Playwright
 
 ## 部署（Vercel + 託管 Postgres）
 
-1. **資料庫**：在 Vercel Marketplace 建立 Neon（或其他 Postgres）。`DATABASE_URL` 用 pooled 連線字串，`MIGRATION_DATABASE_URL` 用 direct 連線字串。
-2. **圖片**：建立 Vercel Blob store 並連到專案（自動加入 `BLOB_READ_WRITE_TOKEN`）。單張上限 4 MiB。
-3. **寄信**：選擇 SMTP 服務（例如 Resend），設定 `SMTP_URL`、`MAIL_FROM`；寄件網域需完成 SPF／DKIM（建議加上 DMARC）。
-4. **其他環境變數**：`SITE_URL`（正式網址）、`MANAGE_TOKEN_KEY`（`openssl rand -hex 32`）、`CRON_SECRET`（`openssl rand -hex 24`）。不要設定 `COOKIE_SECURE=false`。LINE Pay：`LINE_PAY_CHANNEL_ID`、`LINE_PAY_CHANNEL_SECRET`、`LINE_PAY_ENV`（先 `sandbox` 驗收，再改 `production` 並換成正式 Channel）。
-5. **Migration 與擁有者**：部署前在本機以正式資料庫執行 `MIGRATION_DATABASE_URL=... npm run db:migrate`，再以 `DATABASE_URL=... npm run admin:create` 建立擁有者。
-6. **排程**：`vercel.json` 每小時呼叫 `/api/cron/maintenance`（Hobby 方案只允許每日一次排程，需調整或使用 Pro）。
-7. **自有網域**：在 Vercel 專案 Domains 加入網域，依指示設定 DNS（apex 用 A 記錄、`www` 用 CNAME），憑證自動簽發；完成後更新 `SITE_URL` 與後台「設定」的網站網址。
+正式網域：`wayee-studio.com`（Vercel 購買，DNS 由 Vercel 管理）。目前先以 Hobby 方案測試，正式上線前升級 Pro（見下方「Hobby 與 Pro」）。帳號、付款與後台操作由網站擁有者執行，依序：
+
+1. **建立專案**：Vercel → Add New → Project → 匯入 GitHub repo `WayeeHandemade`。Framework 自動偵測為 Next.js，Build／Install 指令不用改；測試期間 Production Branch 設為 `develop`（`main` 尚未包含自有後端等新程式，正式上線時以 release 合併到 `main` 後再改回）。第一次部署前先完成第 2–5 步的環境變數，否則網站會因沒有資料庫而出錯。
+2. **資料庫**：專案 → Storage → 建立 Neon（Postgres），區域選離台灣近的（例如 Singapore）。連到專案後會自動加入連線變數；把 pooled 連線字串設為 `DATABASE_URL`，direct（non-pooled）連線字串記下來給第 6 步用。
+3. **圖片**：專案 → Storage → 建立 Blob store 並連到專案（自動加入 `BLOB_READ_WRITE_TOKEN`）。單張上限 4 MiB。
+4. **寄信**：申請 SMTP 服務（例如 Resend），新增寄件網域 `wayee-studio.com`，把服務提供的 SPF、DKIM（TXT／MX）記錄加到 Vercel → Domains → `wayee-studio.com` → DNS Records，另加 DMARC：`_dmarc` TXT `v=DMARC1; p=none`。驗證通過後設定 `SMTP_URL`（例如 `smtps://resend:API_KEY@smtp.resend.com:465`）與 `MAIL_FROM`（例如 `微雨漫作 <no-reply@wayee-studio.com>`）。
+5. **其他環境變數**（Settings → Environment Variables，Production 與 Preview 都要）：
+   - `SITE_URL=https://wayee-studio.com`
+   - `MANAGE_TOKEN_KEY`：`openssl rand -hex 32`
+   - `CRON_SECRET`：`openssl rand -hex 24`
+   - 不要設定 `COOKIE_SECURE=false`、`TRUST_PROXY`（Vercel 自動處理）。
+   - LINE Pay 先不設定；取得 Sandbox Channel 後再加 `LINE_PAY_CHANNEL_ID`、`LINE_PAY_CHANNEL_SECRET`、`LINE_PAY_ENV=sandbox`，驗收後改 `production` 並換成正式 Channel。未設定時收費課程維持原預約流程，不收款。
+6. **建立資料表與擁有者**（本機執行，連線字串不要存進檔案或 Git）：
+
+   ```bash
+   MIGRATION_DATABASE_URL='<Neon direct 連線字串>' npm run db:migrate
+   DATABASE_URL='<Neon pooled 連線字串>' npm run admin:create
+   ```
+
+   `admin:create` 會詢問 Email、名稱與密碼（至少 12 字元）。之後每次有新的 migration（`src/server/db/migrations/`），部署前都要先執行一次 `db:migrate`。
+7. **部署與網域**：Deployments → Redeploy（套用環境變數）。專案 → Settings → Domains 加入 `wayee-studio.com` 與 `www.wayee-studio.com`，把其中一個設為轉址到另一個；DNS 在 Vercel，憑證自動簽發。完成後到後台「設定」填入網站網址。
+8. **驗收**：`https://wayee-studio.com` 開啟正常；免費課程預約 → 收到確認信 → 以管理碼查詢與取消；`/admin` 登入、發布文章後前台可見；忘記密碼信收得到；`curl -i https://wayee-studio.com/api/cron/maintenance` 回 401。
+
+### Hobby 與 Pro
+
+- 方案屬於 Vercel Team（範圍），不是單一專案；網域、專案需在同一個範圍。升級 Pro 時若網域在個人範圍，需在 Domains 移到 Pro Team。
+- Hobby 排程每天只能執行一次，`vercel.json` 設為每天 UTC 12:00（台灣 20:00）呼叫 `/api/cron/maintenance`（Hobby 的實際執行時間可能落在該小時內任一時刻）。影響：前一天晚上 8 點前已存在、隔天 20:00 前開始的預約，提醒信在前一晚寄出；之後才建立或時段較晚的預約，提醒信可能在當天才寄，甚至不寄；寄信失敗的補寄、LINE Pay 結果不明的補查最多延後一天。
+- Hobby 條款限非商業用途；正式營業前升級 Pro，並把 `vercel.json` 的 `schedule` 改回每小時 `0 * * * *`。
 
 ## 商家管理文章與商品（CMS）
 
