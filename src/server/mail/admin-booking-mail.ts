@@ -10,6 +10,9 @@ export interface AdminBookingMailDetails {
   customerPhone?: string;
   studioName: string;
   serviceName: string;
+  people?: number;
+  priceText?: string;
+  lineName?: string;
   start: Date;
   timezone: string;
   previousStart?: Date;
@@ -45,7 +48,10 @@ export function adminBookingMail(kind: AdminBookingMailKind, details: AdminBooki
     `顧客：${details.customerName}`,
     ...(details.customerEmail ? [`顧客 Email：${details.customerEmail}`] : []),
     ...(details.customerPhone ? [`顧客電話：${details.customerPhone}`] : []),
-    `服務：${details.serviceName}`,
+    ...(details.lineName ? [`LINE 暱稱：${details.lineName}`] : []),
+    `${details.people ? '課程' : '服務'}：${details.serviceName}`,
+    ...(details.people ? [`人數：${details.people} 人`] : []),
+    ...(details.priceText ? [`費用：${details.priceText}`] : []),
     `狀態：${status}`,
     ...(oldTime && kind === 'rescheduled' ? [`原時間：${oldTime}`] : []),
     `時間：${time}（${details.timezone}）`,

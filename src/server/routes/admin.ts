@@ -19,6 +19,7 @@ import {
 import {
   ContentInput, ContentKindParam, ContentStatus, createContent, getContent, listContent, setContentStatus, updateContent,
 } from '../content.ts';
+import { CourseInput, CourseOrder, createCourse, deleteCourse, listCourses, reorderCourses, updateCourse } from '../courses.ts';
 import {
   CreateCustomer, createCustomer, deleteCustomer, getCustomer, ListCustomers, listCustomers, SetCustomerActive, setCustomerActive,
   UpdateCustomer, updateCustomer,
@@ -31,6 +32,10 @@ import { deliverDue } from '../notifications.ts';
 import {
   CreateException, createException, getWorkingHours, ListExceptions, listExceptions, removeException, SetWorkingHours, setWorkingHours,
 } from '../schedules.ts';
+import {
+  AdminBookSession, bookSessionFromAdmin, CancelSession, cancelSession, createSession as createClass, deleteSession as deleteClass, getSession, listSessions, SessionInput, SessionRange, updateSession,
+} from '../sessions.ts';
+import { getSite, UpdateSite, updateSite } from '../site.ts';
 import { getSettings, getStudio, renameStudio, RenameStudio, UpdateSettings, updateSettings } from '../studio.ts';
 import { match, UUID, type AdminContext, type Deferred, type Route } from './router.ts';
 import { closeRefund, CloseRefundInput, refundBooking, RefundInput } from '../payments/service.ts';
@@ -146,6 +151,29 @@ const routes: Route<C>[] = [
   { method: 'POST', path: 'content/:kind', permissions: ['content:write'], status: 201, handler: async (c) => createContent(ctx(c), kind(c), await body(c, ContentInput)) },
   { method: 'PUT', path: 'content/:kind/:id', permissions: ['content:write'], handler: async (c) => updateContent(ctx(c), kind(c), id(c), await body(c, ContentInput)) },
   { method: 'PUT', path: 'content/:kind/:id/status', permissions: ['content:publish'], handler: async (c) => setContentStatus(ctx(c), kind(c), id(c), (await body(c, ContentStatus)).status) },
+
+  // Courses, site pages: what customers see right away, so publishing rights are required to change them.
+  { method: 'GET', path: 'courses', permissions: ['content:read'], handler: (c) => listCourses(c.tx) },
+  { method: 'PUT', path: 'courses/order', permissions: ['content:publish'], handler: async (c) => reorderCourses(ctx(c), (await body(c, CourseOrder)).ids) },
+  { method: 'POST', path: 'courses', permissions: ['content:publish'], status: 201, handler: async (c) => createCourse(ctx(c), await body(c, CourseInput)) },
+  { method: 'PUT', path: 'courses/:id', permissions: ['content:publish'], handler: async (c) => updateCourse(ctx(c), id(c), await body(c, CourseInput)) },
+  { method: 'DELETE', path: 'courses/:id', permissions: ['content:publish'], handler: (c) => deleteCourse(ctx(c), id(c)) },
+  { method: 'GET', path: 'site', permissions: ['content:read'], handler: (c) => getSite(c.tx) },
+  { method: 'PUT', path: 'site', permissions: ['content:publish'], handler: async (c) => updateSite(ctx(c), await body(c, UpdateSite)) },
+
+  { method: 'GET', path: 'sessions', permissions: ['schedule:read'], handler: (c) => listSessions(c.tx, query(c, SessionRange)) },
+  { method: 'POST', path: 'sessions', permissions: ['schedule:write'], status: 201, handler: async (c) => createClass(ctx(c), await body(c, SessionInput)) },
+  { method: 'GET', path: 'sessions/:id', permissions: ['schedule:read', 'booking:read'], handler: (c) => getSession(c.tx, id(c)) },
+  { method: 'PUT', path: 'sessions/:id', permissions: ['schedule:write'], handler: async (c) => updateSession(ctx(c), id(c), await body(c, SessionInput)) },
+  { method: 'DELETE', path: 'sessions/:id', permissions: ['schedule:write'], handler: (c) => deleteClass(ctx(c), id(c)) },
+  {
+    method: 'POST', path: 'sessions/:id/cancel', permissions: ['schedule:write', 'booking:write'],
+    handler: async (c) => { const r = await cancelSession(ctx(c), id(c), (await body(c, CancelSession)).reason); afterBookingChange(c); return r; },
+  },
+  {
+    method: 'POST', path: 'sessions/:id/bookings', permissions: ['booking:write'], status: 201,
+    handler: async (c) => { const r = await bookSessionFromAdmin(ctx(c), id(c), await body(c, AdminBookSession)); afterBookingChange(c); return r; },
+  },
 
   { method: 'GET', path: 'members', permissions: ['member:read'], handler: (c) => listMembers(c.tx) },
   { method: 'POST', path: 'members', permissions: ['member:manage'], status: 201, handler: async (c) => addMember(ctx(c), c.user, await body(c, AddMember)) },

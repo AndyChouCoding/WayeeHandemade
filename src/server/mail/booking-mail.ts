@@ -9,6 +9,9 @@ export interface BookingMailDetails {
   customerName: string;
   studioName: string;
   serviceName: string;
+  /** Class sessions: seats and the per-person price as shown. */
+  people?: number;
+  priceText?: string;
   start: Date;
   timezone: string;
   previousStart?: Date;
@@ -43,7 +46,9 @@ export function bookingMail(kind: BookingMailKind, details: BookingMailDetails):
     `${details.customerName} 您好：`,
     message,
     `商家：${details.studioName}`,
-    `服務：${details.serviceName}`,
+    `${details.people ? '課程' : '服務'}：${details.serviceName}`,
+    ...(details.people ? [`人數：${details.people} 人`] : []),
+    ...(details.priceText ? [`費用：${details.priceText}`] : []),
     ...(oldTime && kind === 'rescheduled' ? [`原時間：${oldTime}`] : []),
     `時間：${time}（${details.timezone}）`,
   ];

@@ -55,6 +55,8 @@ export const studio = pgTable('studio', {
   mailFromName: text('mail_from_name').notNull(),
   mailReplyTo: text('mail_reply_to').notNull(),
   storefrontUrl: text('storefront_url').notNull(),
+  /** Classroom seats, shared by all class sessions running at the same time. */
+  classCapacity: integer('class_capacity').notNull().default(6),
   ...timestamps,
 });
 
@@ -155,14 +157,67 @@ export const customers = pgTable('customers', {
   ...timestamps,
 });
 
+/** A class shown on the storefront; `wish` ones are opened on request. Prices are per person. */
+export const courses = pgTable('courses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  note: text('note').notNull().default(''),
+  tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+  description: text('description').notNull().default(''),
+  duration: text('duration').notNull().default(''),
+  technique: text('technique').notNull().default(''),
+  audience: text('audience').notNull().default(''),
+  groupSize: text('group_size').notNull().default(''),
+  /** Null: the price is `priceText`. */
+  priceAmount: integer('price_amount'),
+  priceText: text('price_text').notNull().default(''),
+  imageIds: uuid('image_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  wish: boolean('wish').notNull().default(false),
+  published: boolean('published').notNull().default(false),
+  sortOrder: integer('sort_order').notNull().default(0),
+  ...timestamps,
+});
+
+export type SessionKind = 'fixed' | 'open' | 'market';
+export type SessionChoice = { category: string; courseIds: string[] };
+
+/** A scheduled class. Seats are counted under an advisory lock (src/server/sessions.ts). */
+export const classSessions = pgTable('class_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').$type<SessionKind>().notNull(),
+  courseId: uuid('course_id'),
+  title: text('title').notNull().default(''),
+  period: tstzrange('period').notNull(),
+  capacity: integer('capacity'),
+  reserved: integer('reserved').notNull().default(0),
+  priceAmount: integer('price_amount'),
+  priceText: text('price_text').notNull().default(''),
+  choices: jsonb('choices').$type<SessionChoice[]>().notNull().default([]),
+  featured: boolean('featured').notNull().default(false),
+  status: text('status').$type<'scheduled' | 'cancelled'>().notNull().default('scheduled'),
+  note: text('note').notNull().default(''),
+  importKey: text('import_key'),
+  ...timestamps,
+});
+
+export const siteContent = pgTable('site_content', {
+  id: integer('id').primaryKey().default(1),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * `period` is the customer's time; `blocked_period` adds the service buffers. Pending and confirmed
- * bookings of one staff member never overlap (exclusion constraint bookings_no_overlap).
+ * bookings of one staff member never overlap (exclusion constraint bookings_no_overlap). A booking has
+ * either a service and staff member, or a class session (`sessionId`, seats = `people`).
  */
 export const bookings = pgTable('bookings', {
   id: uuid('id').primaryKey().defaultRandom(),
-  serviceId: uuid('service_id').notNull(),
-  staffId: uuid('staff_id').notNull(),
+  serviceId: uuid('service_id'),
+  staffId: uuid('staff_id'),
+  sessionId: uuid('session_id'),
+  people: integer('people').notNull().default(1),
   customerId: uuid('customer_id').notNull(),
   period: tstzrange('period').notNull(),
   blockedPeriod: tstzrange('blocked_period').notNull(),
@@ -171,6 +226,9 @@ export const bookings = pgTable('bookings', {
   serviceName: text('service_name').notNull(),
   priceAmount: integer('price_amount').notNull(),
   currency: text('currency').notNull(),
+  /** Class sessions: the per-person price as shown ("NT$690／人", "依作品而定"). */
+  priceText: text('price_text').notNull().default(''),
+  lineName: text('line_name').notNull().default(''),
   note: text('note').notNull().default(''),
   /** SHA-256 of the customer's management token (public bookings); never the token itself. */
   manageTokenHash: text('manage_token_hash'),
@@ -323,4 +381,6 @@ export type BookingEvent = typeof bookingEvents.$inferSelect;
 export type Asset = typeof assets.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type PaymentRefund = typeof paymentRefunds.$inferSelect;
+export type Course = typeof courses.$inferSelect;
+export type ClassSession = typeof classSessions.$inferSelect;
 export type ContentRow = typeof contentEntries.$inferSelect;

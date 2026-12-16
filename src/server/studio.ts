@@ -27,6 +27,7 @@ export const UpdateSettings = z.strictObject({
   mailFromName: z.string().max(100).regex(noControl).optional(),
   mailReplyTo: email.optional(),
   storefrontUrl: z.string().refine(isStorefrontUrl, 'must be an https:// origin without a path, or empty').optional(),
+  classCapacity: z.int().min(1).max(200).optional(),
 });
 export type UpdateSettingsInput = z.infer<typeof UpdateSettings>;
 
@@ -47,6 +48,7 @@ function toDto(row: StudioRow): SettingsDto {
     mailFromName: row.mailFromName,
     mailReplyTo: row.mailReplyTo,
     storefrontUrl: row.storefrontUrl,
+    classCapacity: row.classCapacity,
     updatedAt: row.updatedAt,
   };
 }

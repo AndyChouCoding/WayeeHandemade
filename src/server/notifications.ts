@@ -113,11 +113,11 @@ export async function deliver(notificationId: string): Promise<'sent' | 'skipped
     const key = sealKey();
     const manageToken = notification.manageTokenEncrypted && key ? decryptManageToken(notification.manageTokenEncrypted, notification.bookingId, key) : undefined;
     const manageUrl = row!.settings.storefrontUrl ? new URL('/booking/manage', row!.settings.storefrontUrl).toString() : undefined;
-    const common = { studioName: row!.settings.name, serviceName: row!.booking.serviceName, start: notification.startAt, timezone: row!.settings.timezone, previousStart: notification.previousStartAt ?? undefined };
+    const common = { studioName: row!.settings.name, serviceName: row!.booking.serviceName, start: notification.startAt, timezone: row!.settings.timezone, ...(row!.booking.sessionId && { people: row!.booking.people, priceText: row!.booking.priceText }), previousStart: notification.previousStartAt ?? undefined };
     const mail = notification.audience === 'admin'
       ? adminBookingMail(notification.kind as AdminBookingMailKind, {
           ...common, to: row!.settings.bookingAdminNotificationEmail, customerName: row!.customer.name,
-          customerEmail: row!.customer.email ?? undefined, customerPhone: row!.customer.phone ?? undefined, status: row!.booking.status, paidAmount,
+          customerEmail: row!.customer.email ?? undefined, customerPhone: row!.customer.phone ?? undefined, status: row!.booking.status, paidAmount, lineName: row!.booking.lineName,
         })
       : bookingMail(notification.kind as BookingMailKind, { ...common, to: row!.customer.email!, customerName: row!.customer.name, manageToken, manageUrl });
     return { ...mail, fromName: row!.settings.mailFromName || undefined, replyTo: row!.settings.mailReplyTo || undefined };

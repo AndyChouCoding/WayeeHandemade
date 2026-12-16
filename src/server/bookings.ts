@@ -5,7 +5,7 @@ import { addDays, daysBetween, formatLocalDateTime, fromZoned, parseLocalDateTim
 import { audit, type Ctx } from './audit.ts';
 import { assertProvides } from './catalog.ts';
 import { findOrCreateCustomer, NewCustomer } from './customers.ts';
-import { bookingEvents, bookings, customers, services, type Booking, type BookingEvent, type Period } from './db/schema.ts';
+import { bookingEvents, bookings, classSessions, customers, services, type Booking, type BookingEvent, type Period, type SessionKind } from './db/schema.ts';
 import type { Tx } from './db/client.ts';
 import { badRequest, conflict, notFound } from './errors.ts';
 import { enqueueCreated, enqueueEvent } from './notifications.ts';
@@ -46,7 +46,9 @@ export const ChangeBookingStatus = z.strictObject({ status: z.enum(['confirmed',
 export const UpdateBooking = z.strictObject({ note: z.string().max(1000) });
 
 export type BookingDto = {
-  id: string; serviceId: string; serviceName: string; staffId: string;
+  /** Null for seats in a class session. */
+  id: string; serviceId: string | null; serviceName: string; staffId: string | null;
+  sessionId: string | null; sessionKind: SessionKind | null; people: number; priceText: string; lineName: string;
   customer: { id: string; name: string; phone: string | null; email: string | null };
   start: Date; end: Date; startLocal: string; endLocal: string; blockedStart: Date; blockedEnd: Date;
   status: BookingStatus; source: 'admin' | 'public'; priceAmount: number; currency: Currency; note: string; createdAt: Date; updatedAt: Date;
@@ -74,16 +76,18 @@ export interface NewBooking {
 }
 
 function query(tx: Tx, condition: SQL | undefined, order: 'oldest' | 'newest' = 'oldest') {
-  return tx.select({ booking: bookings, customer: { id: customers.id, name: customers.name, phone: customers.phone, email: customers.email } })
+  return tx.select({ booking: bookings, customer: { id: customers.id, name: customers.name, phone: customers.phone, email: customers.email }, sessionKind: classSessions.kind })
     .from(bookings)
     .innerJoin(customers, eq(customers.id, bookings.customerId))
+    .leftJoin(classSessions, eq(classSessions.id, bookings.sessionId))
     .where(condition)
     .orderBy(order === 'oldest' ? sql`lower(${bookings.period})` : sql`lower(${bookings.period}) DESC`, asc(bookings.staffId));
 }
 
-function toDto({ booking: b, customer }: { booking: Booking; customer: BookingDto['customer'] }, timezone: string): BookingDto {
+function toDto({ booking: b, customer, sessionKind }: { booking: Booking; customer: BookingDto['customer']; sessionKind: SessionKind | null }, timezone: string): BookingDto {
   return {
     id: b.id, serviceId: b.serviceId, serviceName: b.serviceName, staffId: b.staffId, customer,
+    sessionId: b.sessionId, sessionKind, people: b.people, priceText: b.priceText, lineName: b.lineName,
     start: b.period.start, end: b.period.end,
     startLocal: formatLocalDateTime(b.period.start, timezone), endLocal: formatLocalDateTime(b.period.end, timezone),
     blockedStart: b.blockedPeriod.start, blockedEnd: b.blockedPeriod.end,
@@ -119,6 +123,12 @@ export async function bookingsOfCustomer(tx: Tx, customerId: string, limit = 50)
   return rows.map((r) => toDto(r, timezone));
 }
 
+/** Everyone who booked a class session, by time. */
+export async function bookingsOfSession(tx: Tx, sessionId: string): Promise<BookingDto[]> {
+  const { timezone } = await getSettings(tx);
+  return (await query(tx, eq(bookings.sessionId, sessionId))).map((r) => toDto(r, timezone));
+}
+
 export async function getBooking(tx: Tx, id: string): Promise<BookingDetailDto> {
   const { timezone } = await getSettings(tx);
   const [row] = await query(tx, eq(bookings.id, id));
@@ -140,6 +150,14 @@ async function event(ctx: Ctx, bookingId: string, values: Partial<Omit<BookingEv
   return row!.id;
 }
 
+async function customerFor(ctx: Ctx, input: NewBooking['customer']): Promise<string> {
+  if (!('id' in input)) return findOrCreateCustomer(ctx, input);
+  const [customer] = await ctx.tx.select({ id: customers.id }).from(customers)
+    .where(and(eq(customers.id, input.id), eq(customers.active, true))).for('share');
+  if (!customer) throw badRequest('Unknown customer');
+  return customer.id;
+}
+
 /**
  * Creates a booking, copying the service's name, price and timing. The staff member must provide the
  * service. An overlap with another active booking of the same person is refused by the database
@@ -149,15 +167,7 @@ export async function createBooking(ctx: Ctx, input: NewBooking): Promise<{ id: 
   const [service] = await ctx.tx.select().from(services).where(eq(services.id, input.serviceId));
   if (!service) throw badRequest('Unknown service');
   await assertProvides(ctx.tx, input.staffId, input.serviceId);
-  let customerId: string;
-  if ('id' in input.customer) {
-    const [customer] = await ctx.tx.select({ id: customers.id }).from(customers)
-      .where(and(eq(customers.id, input.customer.id), eq(customers.active, true))).for('share');
-    if (!customer) throw badRequest('Unknown customer');
-    customerId = customer.id;
-  } else {
-    customerId = await findOrCreateCustomer(ctx, input.customer);
-  }
+  const customerId = await customerFor(ctx, input.customer);
   const period = { start: input.start, end: new Date(input.start.getTime() + service.durationMin * MINUTE) };
   const blocked = { start: new Date(period.start.getTime() - service.bufferBeforeMin * MINUTE), end: new Date(period.end.getTime() + service.bufferAfterMin * MINUTE) };
   const [row] = await ctx.tx.insert(bookings).values({
@@ -172,6 +182,37 @@ export async function createBooking(ctx: Ctx, input: NewBooking): Promise<{ id: 
   const { timezone } = await getSettings(ctx.tx);
   await audit(ctx, 'booking.created', { type: 'booking', id: row!.id }, {
     serviceName: service.name, staffId: input.staffId, start: formatLocalDateTime(period.start, timezone), source: input.source, byCustomer: ctx.userId === null,
+  });
+  return { id: row!.id, manageTokenEmailed };
+}
+
+export interface NewSessionBooking extends Omit<NewBooking, 'serviceId' | 'staffId' | 'start'> {
+  sessionId: string;
+  period: Period;
+  people: number;
+  name: string;
+  /** For everyone together; 0 when the price is free text. */
+  priceAmount: number;
+  priceText: string;
+  currency: string;
+  lineName: string;
+}
+
+/** Records seats in a class session. The caller holds the seat lock and has checked the seats. */
+export async function createSessionBooking(ctx: Ctx, input: NewSessionBooking): Promise<{ id: string; manageTokenEmailed: boolean }> {
+  const customerId = await customerFor(ctx, input.customer);
+  const [row] = await ctx.tx.insert(bookings).values({
+    sessionId: input.sessionId, people: input.people, customerId, period: input.period, blockedPeriod: input.period,
+    status: input.status, source: input.source, serviceName: input.name, priceAmount: input.priceAmount, priceText: input.priceText, currency: input.currency,
+    lineName: input.lineName, note: input.note?.trim() ?? '', manageTokenHash: input.manageTokenHash ?? null,
+  }).returning({ id: bookings.id });
+  const eventId = await event(ctx, row!.id, { type: 'created', toStatus: input.status, toPeriod: input.period });
+  const manageTokenEmailed = input.status === 'awaiting_payment'
+    ? false
+    : await enqueueCreated(ctx, eventId, row!.id, input.status, input.period.start, input.source, input.manageToken);
+  const { timezone } = await getSettings(ctx.tx);
+  await audit(ctx, 'booking.created', { type: 'booking', id: row!.id }, {
+    serviceName: input.name, people: input.people, start: formatLocalDateTime(input.period.start, timezone), source: input.source, byCustomer: ctx.userId === null,
   });
   return { id: row!.id, manageTokenEmailed };
 }
@@ -204,6 +245,7 @@ export async function rescheduleBooking(ctx: Ctx, id: string, input: z.infer<typ
   if (!start) throw badRequest('start must be a real date and time');
   const booking = await find(ctx.tx, id);
   if (!ACTIVE_STATUSES.includes(booking.status)) throw conflict('BOOKING_NOT_ACTIVE', `A ${booking.status} booking cannot be rescheduled`);
+  if (!booking.staffId || !booking.serviceId) throw conflict('SESSION_BOOKING', 'A class session booking cannot be moved; cancel it and book another session');
   const toStaff = input.staffId ?? booking.staffId;
   if (toStaff !== booking.staffId) await assertProvides(ctx.tx, toStaff, booking.serviceId);
   const shift = start.getTime() - booking.period.start.getTime();

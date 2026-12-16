@@ -14,6 +14,7 @@ import { linePayConfig } from '../payments/config.ts';
 import { mockLinePay } from '../payments/mock-linepay.ts';
 import { paymentResult } from '../payments/result.ts';
 import { cancelFromRedirect, confirmFromRedirect, OrderId, TransactionId } from '../payments/service.ts';
+import { BookSession, bookSession, publicSessions, SessionRange } from '../sessions.ts';
 import { z } from 'zod';
 
 /*
@@ -67,6 +68,21 @@ const routes: Record<string, { method: 'GET' | 'POST'; query: string[]; lenient?
       await consumeRateLimit('booking', ip);
       const input = CreatePublicBooking.parse(body);
       const { cookie, ...created } = await withTx((tx) => bookPublic({ tx, userId: null }, input));
+      defer(async () => void (await deliverDue()));
+      return json(created, 201, cookie ? { 'Set-Cookie': cookie } : {});
+    },
+  },
+  // Class sessions with their seats, and booking seats in one.
+  sessions: {
+    method: 'GET', query: ['from', 'to'],
+    handler: ({ query }) => withTx((tx) => publicSessions(tx, SessionRange.parse(Object.fromEntries(query)))),
+  },
+  'sessions/book': {
+    method: 'POST', query: [],
+    async handler({ body, ip, defer }) {
+      await consumeRateLimit('booking', ip);
+      const input = BookSession.parse(body);
+      const { cookie, ...created } = await withTx((tx) => bookSession({ tx, userId: null }, input));
       defer(async () => void (await deliverDue()));
       return json(created, 201, cookie ? { 'Set-Cookie': cookie } : {});
     },

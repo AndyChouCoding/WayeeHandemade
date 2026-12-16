@@ -74,6 +74,8 @@ export interface StudioSettings {
   mailReplyTo: string;
   /** The merchant website's origin (`https://shop.example.com`); customer emails link to its booking page. Empty: no link. */
   storefrontUrl: string;
+  /** Classroom seats, shared by all class sessions running at the same time. */
+  classCapacity: number;
 }
 
 /** What a new studio starts with (also the column defaults in the migrations). */
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS: StudioSettings = {
   mailFromName: '',
   mailReplyTo: '',
   storefrontUrl: '',
+  classCapacity: 6,
 };
 
 /**

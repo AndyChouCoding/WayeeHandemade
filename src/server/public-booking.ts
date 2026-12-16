@@ -7,7 +7,7 @@ import type { Ctx } from './audit.ts';
 import { availability } from './availability.ts';
 import { ACTIVE_STATUSES, createBooking, setBookingStatus, type BookingStatus } from './bookings.ts';
 import { NewCustomer } from './customers.ts';
-import { assets, bookings, payments, services, staff, staffServices, type Booking } from './db/schema.ts';
+import { assets, bookings, classSessions, payments, services, staff, staffServices, type Booking } from './db/schema.ts';
 import type { Tx } from './db/client.ts';
 import { conflict, notFound } from './errors.ts';
 import { getSettings, getStudioRow } from './studio.ts';
@@ -35,7 +35,10 @@ export const ManageBooking = z.object({ token: z.string().length(43) });
 export const CancelPublicBooking = ManageBooking.extend({ reason: z.string().max(500).optional() });
 
 export type PublicBookingDto = {
-  id: string; serviceName: string; staff: { id: string; displayName: string };
+  /** staff is null for seats in a class session (`session`). */
+  id: string; serviceName: string; staff: { id: string; displayName: string } | null;
+  /** fixed classes have no announced end time. */
+  session: { kind: 'fixed' | 'open' | 'market' } | null; people: number; priceText: string;
   start: Date; end: Date; startLocal: string; endLocal: string; status: BookingStatus;
   priceAmount: number; currency: Currency; cancellable: boolean; cancelDeadlineLocal: string;
   /** Online payment (LINE Pay); null when the booking was not paid online. */
@@ -176,11 +179,12 @@ export async function byId(tx: Tx, id: string): Promise<Booking> {
 
 export async function view(tx: Tx, b: Booking): Promise<PublicBookingDto> {
   const { timezone, cancelCutoffMinutes } = await getSettings(tx);
-  const [person] = await tx.select({ id: staff.id, displayName: staff.displayName }).from(staff).where(eq(staff.id, b.staffId));
+  const [person] = b.staffId ? await tx.select({ id: staff.id, displayName: staff.displayName }).from(staff).where(eq(staff.id, b.staffId)) : [];
+  const [session] = b.sessionId ? await tx.select({ kind: classSessions.kind }).from(classSessions).where(eq(classSessions.id, b.sessionId)) : [];
   const [payment] = await tx.select({ status: payments.status, amount: payments.amount, refundedAmount: payments.refundedAmount }).from(payments).where(eq(payments.bookingId, b.id));
   const deadline = new Date(b.period.start.getTime() - cancelCutoffMinutes * MINUTE);
   return {
-    id: b.id, serviceName: b.serviceName, staff: person!, start: b.period.start, end: b.period.end,
+    id: b.id, serviceName: b.serviceName, staff: person ?? null, session: session ?? null, people: b.people, priceText: b.priceText, start: b.period.start, end: b.period.end,
     startLocal: formatLocalDateTime(b.period.start, timezone), endLocal: formatLocalDateTime(b.period.end, timezone),
     status: b.status, priceAmount: b.priceAmount, currency: b.currency as Currency,
     cancellable: ACTIVE_STATUSES.includes(b.status) && Date.now() <= deadline.getTime(),
