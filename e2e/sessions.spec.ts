@@ -109,6 +109,9 @@ test('open sessions ask for a time and a piece; phones get the list and no sidew
   for (const path of ['/', '/courses', `/courses/coaster-${mark}`, '/works', '/team', '/booking', '/booking/manage', '/privacy']) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
+    // Visitors never see a way into the admin, even while the studio is signed in.
+    await expect(page.locator('a[href*="/admin"]'), path).toHaveCount(0);
+    await expect(page.getByText('商家後台'), path).toHaveCount(0);
   }
   await page.goto('/booking');
   await showMonth(page);
