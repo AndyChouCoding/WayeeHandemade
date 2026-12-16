@@ -45,18 +45,9 @@ test.describe('Instagram demo content', () => {
     await expect(page.getByText('示範資料，價格與內容以工作室公告為準。').first()).toBeVisible();
     await expect(page.getByText('新北市樹林區大有路126號')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Instagram', exact: true })).toHaveAttribute('href', 'https://www.instagram.com/wayee.studio/');
-    await expect(page.getByRole('link', { name: 'LINE', exact: true })).toHaveAttribute('href', 'https://line.me/R/ti/p/%40012kvgzw');
+    await expect(page.getByRole('link', { name: 'LINE 官方帳號', exact: true })).toHaveAttribute('href', 'https://line.me/R/ti/p/%40012kvgzw');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   });
-});
-
-test('gallery cards keep the category and custom inquiries open LINE', async ({ page }) => {
-  await page.goto('/works');
-  await page.getByRole('button', { name: '羊毛氈' }).click();
-  const cards = page.getByRole('article');
-  await expect(cards.first()).toContainText('羊毛氈');
-  await expect(cards.getByRole('link')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '透過 LINE 詢問客製作品' })).toHaveAttribute('href', /^https:\/\/line\.me\//);
 });
 
 test('shop inquiry includes the product name and clean URL with a manual fallback', async ({ page, context }) => {

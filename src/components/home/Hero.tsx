@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Image from 'next/image';
 import { site } from '@/data/site';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 import MoreLink from '../MoreLink';
 import { rainBg } from '../rain';
 import Wrap from '../Wrap';

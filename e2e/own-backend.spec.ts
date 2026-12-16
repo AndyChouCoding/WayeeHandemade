@@ -68,6 +68,7 @@ test('own backend: admin setup, booking with email, cancellation, recovery, cont
 
   // Storefront booking against the real API, with the confirmation email carrying the code.
   await page.goto('/booking');
+  await page.getByRole('combobox', { name: '預約項目' }).selectOption({ label: '羊毛氈體驗（驗收）' });
   await page.getByRole('textbox', { name: '姓名', exact: true }).fill(customer);
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
   await page.getByLabel(/^預約日期/).fill(date);

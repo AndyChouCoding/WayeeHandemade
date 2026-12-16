@@ -235,8 +235,9 @@ async function toValues(tx: Tx, input: z.infer<typeof SessionInput>) {
   const wanted = [...new Set([...(input.courseId ? [input.courseId] : []), ...input.choices.flatMap((c) => c.courseIds)])];
   const known = wanted.length ? await tx.select({ id: courses.id }).from(courses).where(inArray(courses.id, wanted)) : [];
   if (known.length !== wanted.length) throw badRequest('Unknown course');
-  const { start: _start, end: _end, ...rest } = input;
-  return { ...rest, choices: input.kind === 'open' ? (input.choices as SessionChoice[]) : [], period: { start, end } };
+  const choices: SessionChoice[] = input.kind === 'open' ? input.choices : [];
+  const { kind, courseId, title, capacity, reserved, priceAmount, priceText, featured, note } = input;
+  return { kind, courseId, title, capacity, reserved, priceAmount, priceText, featured, note, choices, period: { start, end } };
 }
 
 export async function createSession(ctx: Ctx, input: z.infer<typeof SessionInput>): Promise<AdminSession> {

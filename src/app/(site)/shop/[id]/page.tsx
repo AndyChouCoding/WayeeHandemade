@@ -16,7 +16,7 @@ import ShopInfo from '@/components/shop/ShopInfo';
 import Wrap, { secPadding } from '@/components/Wrap';
 import { contentList, contentDetail } from '@/lib/content-server';
 import { productView } from '@/lib/content';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 
 type Props = { params: Promise<{ id: string }> };
 

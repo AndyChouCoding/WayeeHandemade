@@ -14,4 +14,4 @@ export default function Wrap({ sx, ...props }: BoxProps) {
 }
 
 /** Vertical section rhythm — `.sec` in the design. */
-export const secPadding = { py: { xs: '88px', sm: '136px' } } as const;
+export const secPadding = { py: { xs: '64px', sm: '96px' } } as const;

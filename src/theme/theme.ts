@@ -3,26 +3,9 @@
 import { createTheme } from '@mui/material/styles';
 import NextLink from 'next/link';
 import type { CSSProperties } from 'react';
+import { fonts, sky } from './tokens';
 
-// Design tokens from docs/晴空 · 首頁-html/SkyMain.dc.html
-export const sky = {
-  bg: '#E3EEF6',
-  bgSoft: '#EEF6FB',
-  paper: '#F2F8FC',
-  paperDeep: '#D3E4EF',
-  line: '#B9CEDE',
-  ink: '#1E2833',
-  accent: '#2F4A63',
-  muted: '#4C5D6D',
-  body: '#34414F',
-  sub: '#3B4856',
-} as const;
-
-export const fonts = {
-  sans: "var(--font-sans), 'Noto Sans TC', system-ui, sans-serif",
-  serif: "var(--font-serif), 'Noto Serif TC', serif",
-  en: "var(--font-en), 'Cormorant Garamond', serif",
-} as const;
+export { fonts, sky };
 
 declare module '@mui/material/styles' {
   interface Palette {
@@ -64,13 +47,13 @@ const theme = createTheme({
     divider: sky.line,
     sky,
   },
-  shape: { borderRadius: 0 },
+  shape: { borderRadius: 10 },
   typography: {
     fontFamily: fonts.sans,
     fontWeightLight: 300,
-    fontWeightRegular: 300,
-    body1: { fontSize: 16, lineHeight: 2.2, fontWeight: 300 },
-    body2: { fontSize: 14, lineHeight: 1.9, fontWeight: 300 },
+    fontWeightRegular: 400,
+    body1: { fontSize: 16, lineHeight: 1.9, fontWeight: 400 },
+    body2: { fontSize: 14, lineHeight: 1.8, fontWeight: 400 },
     idx: {
       fontFamily: fonts.en,
       fontSize: 15,
@@ -84,17 +67,17 @@ const theme = createTheme({
     },
     sectionTitle: {
       fontFamily: fonts.serif,
-      fontSize: 34,
-      fontWeight: 400,
-      letterSpacing: '.16em',
-      lineHeight: 1.7,
+      fontSize: 'clamp(1.65rem, 3.2vw, 2.25rem)',
+      fontWeight: 600,
+      letterSpacing: '.06em',
+      lineHeight: 1.45,
       margin: 0,
     },
   },
   components: {
     MuiCssBaseline: {
       styleOverrides: {
-        body: { backgroundColor: sky.bg, color: sky.ink, fontWeight: 300, lineHeight: 'normal', letterSpacing: 'normal' },
+        body: { backgroundColor: sky.bg, color: sky.ink, fontWeight: 400, lineHeight: 1.7, letterSpacing: 'normal' },
         a: { color: sky.ink },
         'a:hover': { color: sky.accent },
         'a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible': { outline: `2px solid ${sky.accent}`, outlineOffset: 3 },

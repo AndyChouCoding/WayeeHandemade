@@ -14,7 +14,7 @@ import { rainBg } from '@/components/rain';
 import Wrap from '@/components/Wrap';
 import { contentList, contentDetail } from '@/lib/content-server';
 import { postView } from '@/lib/content';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 
 type Props = { params: Promise<{ slug: string }> };
 

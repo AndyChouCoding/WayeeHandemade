@@ -14,5 +14,6 @@ export default function BookingExperience({ initialServiceId }: { initialService
   const { data, error, retry } = useCatalog();
   if (error) return <Wrap sx={secPadding}><Stack spacing={2} sx={{ alignItems: 'flex-start' }}><Alert severity="warning">{error}</Alert><LineButton onClick={retry}>重新載入服務</LineButton><Typography>也可以透過 <Link href={site.line}>LINE</Link> 或 <Link href={site.instagram}>Instagram</Link> 聯絡工作室。</Typography></Stack></Wrap>;
   if (!data) return <Wrap sx={secPadding}><Typography role="status">正在載入預約服務…</Typography></Wrap>;
+  if (!data.services.length) return null;
   return <BookingForm catalog={data} preferredServiceId={initialServiceId} />;
 }

@@ -79,7 +79,9 @@ test('slow old dates cannot replace a new selection; changing service clears tea
 test('empty catalog and API failure offer honest fallback and retry', async ({ page }) => {
   await mock(page, true);
   await page.goto('/booking');
-  await expect(page.getByText('目前沒有開放預約的服務，請稍後再來看看。')).toBeVisible();
+  // Without services the page is the class schedule alone.
+  await expect(page.getByText('這個月的課表還沒公布。')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '預約項目' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '送出預約' })).toHaveCount(0);
   await page.route('**/api/booking/studio', (route) => route.fulfill({ status: 502, json: { code: 'UPSTREAM_UNAVAILABLE' } }));
   await page.reload();

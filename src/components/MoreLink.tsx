@@ -10,8 +10,8 @@ export default function MoreLink({ children, sx, ...props }: Props) {
       {...props}
       sx={[
         {
-          fontSize: 13,
-          letterSpacing: '.24em',
+          fontSize: 15,
+          letterSpacing: '.08em',
           minHeight: 44,
           display: 'inline-flex',
           alignItems: 'center',

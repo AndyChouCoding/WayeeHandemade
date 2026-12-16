@@ -1,26 +1,30 @@
 import Button, { type ButtonProps } from '@mui/material/Button';
 
-/** Outlined button that fills on hover — `.btn-line` in the design. */
-export default function LineButton({ sx, ...props }: ButtonProps) {
+type Props = ButtonProps & { solid?: boolean; external?: boolean };
+
+/** Pill button: outlined, or filled (`solid`) for a page's main action. `external` opens another site in a new tab. */
+export default function LineButton({ sx, solid, external, ...props }: Props) {
   return (
     <Button
       variant="outlined"
       {...props}
+      {...(external && { component: 'a', target: '_blank', rel: 'noopener noreferrer' })}
       sx={[
         {
           gap: 2,
-          minHeight: 50,
-          px: '30px',
-          borderRadius: 0,
+          minHeight: 48,
+          px: '28px',
+          borderRadius: '99px',
           border: '1px solid',
-          borderColor: 'sky.ink',
-          color: 'sky.ink',
-          fontSize: 14,
-          fontWeight: 300,
-          letterSpacing: '.24em',
-          bgcolor: 'transparent',
-          transition: 'background .3s, color .3s',
-          '&:hover': { bgcolor: 'sky.ink', color: 'sky.bg', borderColor: 'sky.ink' },
+          borderColor: 'sky.accent',
+          color: solid ? '#fff' : 'sky.accent',
+          fontSize: 15,
+          fontWeight: 500,
+          letterSpacing: '.08em',
+          bgcolor: solid ? 'sky.accent' : 'transparent',
+          transition: 'background .2s, color .2s',
+          '&:hover': { bgcolor: solid ? '#8E383E' : 'sky.accent', color: '#fff', borderColor: 'sky.accent' },
+          '&.Mui-disabled': { bgcolor: 'transparent', color: 'sky.muted', borderColor: 'sky.line' },
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}

@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import type { Post } from '@/data/posts';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 import { rowSx } from './rows';
 
 type Props = { post: Post; showExcerpt?: boolean };

@@ -10,7 +10,7 @@ import ServiceRow from '../ServiceRow';
 import ContentImage from '../ContentImage';
 import Placeholder from '../Placeholder';
 import Split from '../Split';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 import { useCatalog } from './useCatalog';
 
 export function ServiceList({ services, detailed = false, onChoose }: { services: Service[]; detailed?: boolean; onChoose?: (serviceId: string) => void }) {

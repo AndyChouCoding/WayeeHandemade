@@ -2,94 +2,53 @@ import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Image from 'next/image';
-import { navItems, site } from '@/data/site';
-import { fonts } from '@/theme/theme';
+import { site } from '@/data/site';
+import type { NavItem } from '@/lib/site-server';
+import type { SiteContentValue } from '@/server/site';
+import { fonts } from '@/theme/tokens';
 import Wrap from './Wrap';
 
-const footLinkSx = { minHeight: 34, display: 'flex', alignItems: 'center' } as const;
+const footLinkSx = { minHeight: 40, display: 'flex', alignItems: 'center' } as const;
+const external = { component: 'a' as const, target: '_blank', rel: 'noopener noreferrer' };
 
-export default function Footer() {
+export default function Footer({ nav, links, shopNotice }: { nav: NavItem[]; links: SiteContentValue['links']; shopNotice: boolean }) {
+  const social = [['LINE 官方帳號', links.line], ['Instagram', links.instagram || site.instagram], ['Facebook', links.facebook]].filter(([, href]) => href) as [string, string][];
   return (
-    <Box component="footer" sx={{ borderTop: 1, borderColor: 'sky.ink' }}>
-      <Wrap sx={{ pt: '80px', pb: '36px', display: 'flex', flexDirection: 'column', gap: '64px' }}>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: 'minmax(0,1fr)',
-              sm: 'repeat(2, minmax(0,1fr))',
-              md: 'minmax(0,2fr) repeat(2, minmax(0,1fr)) minmax(0,2fr)',
-            },
-            gap: { xs: '36px', sm: '48px' },
-          }}
-        >
-          <Stack sx={{ gap: 2 }}>
-            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <Box
-                component={Image}
-                src="/images/logo.jpg"
-                alt=""
-                width={56}
-                height={56}
-                sx={{ borderRadius: '50%', objectFit: 'cover', border: 1, borderColor: 'sky.line' }}
-              />
-              <Box component="span" sx={{ fontFamily: fonts.serif, fontSize: 24, letterSpacing: '.32em' }}>
-                {site.name}
-              </Box>
+    <Box component="footer" sx={{ borderTop: 1, borderColor: 'sky.line', bgcolor: 'sky.paper' }}>
+      <Wrap sx={{ pt: '56px', pb: '28px', display: 'flex', flexDirection: 'column', gap: '40px' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0,1fr))', md: 'minmax(0,2fr) repeat(2, minmax(0,1fr)) minmax(0,1.4fr)' }, gap: { xs: '32px 24px', sm: '40px' } }}>
+          <Stack sx={{ gap: 1, gridColumn: { xs: '1 / -1', md: 'auto' } }}>
+            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Box component="img" src="/images/logo-black.png" alt="" width={56} height={56} sx={{ objectFit: 'contain' }} />
+              <Box component="span" sx={{ fontFamily: fonts.serif, fontSize: 22, fontWeight: 600, letterSpacing: '.08em' }}>{site.name}</Box>
             </Box>
-            <Typography variant="en" sx={{ fontSize: 15, color: 'sky.muted' }}>
-              {site.enName}
-            </Typography>
-            <Typography sx={{ fontSize: 14, lineHeight: 2, color: 'sky.body' }}>
-              {site.address}
-              <br />
-              營業時間：{site.hours}
-            </Typography>
+            <Link href={links.map || site.map} {...external} sx={{ fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 4, alignSelf: 'flex-start' }}>{site.address}</Link>
+            <Typography sx={{ fontSize: 14, color: 'sky.muted' }}>{site.hours}</Typography>
           </Stack>
 
-          <Stack sx={{ gap: '4px', fontSize: 14, letterSpacing: '.16em' }}>
-            <Typography variant="idx" sx={{ mb: 1 }}>MENU</Typography>
-            {navItems.map((item) => (
-              <Link key={item.href} href={item.href} sx={footLinkSx}>
-                {item.label}
-              </Link>
-            ))}
+          <Stack component="nav" aria-label="頁尾選單" sx={{ fontSize: 15 }}>
+            <Typography sx={{ fontWeight: 500, mb: 0.5 }}>網站</Typography>
+            {nav.filter((n) => !n.external).map((item) => <Link key={item.href} href={item.href} sx={footLinkSx}>{item.label}</Link>)}
           </Stack>
 
-          <Stack sx={{ gap: '4px', fontSize: 14, letterSpacing: '.1em' }}>
-            <Typography variant="idx" sx={{ mb: 1 }}>CONTACT</Typography>
-            <Link href={site.instagram} sx={footLinkSx}>Instagram</Link>
-            <Link href={site.line} sx={footLinkSx}>LINE</Link>
-            <Box component="span" sx={{ ...footLinkSx, color: 'sky.muted' }}>{site.account}</Box>
+          <Stack sx={{ fontSize: 15 }}>
+            <Typography sx={{ fontWeight: 500, mb: 0.5 }}>聯絡我們</Typography>
+            {social.map(([label, href]) => <Link key={label} href={href} {...external} sx={footLinkSx}>{label}</Link>)}
+            {links.shop && <Link href={links.shop} {...external} sx={footLinkSx}>線上商城</Link>}
           </Stack>
 
-          <Stack sx={{ gap: '14px' }}>
-            <Typography variant="idx">BOOKING</Typography>
-            <Typography sx={{ fontSize: 14, lineHeight: 1.9, color: 'sky.body' }}>手作課程可線上選時段。客製作品與團體需求請私訊工作室。</Typography>
-            <Link href="/booking" sx={{ ...footLinkSx, borderBottom: 1, alignSelf: 'flex-start' }}>查看預約時段 →</Link>
-            <Link href={site.line} sx={footLinkSx}>客製／團體詢問 →</Link>
+          <Stack sx={{ fontSize: 15, gridColumn: { xs: '1 / -1', md: 'auto' } }}>
+            <Typography sx={{ fontWeight: 500, mb: 0.5 }}>預約</Typography>
+            <Link href="/booking" sx={footLinkSx}>查看課表與預約</Link>
+            <Link href="/booking/manage" sx={footLinkSx}>查詢或取消預約</Link>
+            <Link href="/booking#faq" sx={footLinkSx}>常見問題</Link>
           </Stack>
         </Box>
 
-        <Box
-          sx={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            gap: '10px 24px',
-            fontSize: 12,
-            letterSpacing: '.16em',
-            color: 'sky.muted',
-            borderTop: 1,
-            borderColor: 'sky.line',
-            pt: 3,
-          }}
-        >
-          <span>© 2026 {site.name} {site.enName}</span>
-          <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px 24px', '& a': { color: 'sky.muted', textDecoration: 'underline' } }}>
-            <Link href="/booking#faq">常見問題</Link>
-            <Link href="/shop#notice">購物須知</Link>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 24px', fontSize: 13, color: 'sky.muted', borderTop: 1, borderColor: 'sky.line', pt: 2 }}>
+          <Box component="span" sx={footLinkSx}>© 2026 {site.name} Wayee Studio</Box>
+          <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: '0 20px', '& a': { ...footLinkSx, color: 'sky.muted', textDecoration: 'underline' } }}>
+            {shopNotice && <Link href="/shop#notice">購物須知</Link>}
             <Link href="/refund-policy">付款與退款政策</Link>
             <Link href="/privacy">隱私權政策</Link>
             <Link href="/admin">商家後台</Link>

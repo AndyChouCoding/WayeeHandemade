@@ -12,7 +12,7 @@ import ContentMessage from '@/components/ContentMessage';
 import Wrap, { secPadding } from '@/components/Wrap';
 import { contentList } from '@/lib/content-server';
 import { postView } from '@/lib/content';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 
 export const metadata: Metadata = { title: '日誌' };
 

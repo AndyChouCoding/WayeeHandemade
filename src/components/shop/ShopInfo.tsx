@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { shopInfo } from '@/data/shopInfo';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 import Split from '../Split';
 import Wrap, { secPadding } from '../Wrap';
 

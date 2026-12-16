@@ -5,7 +5,7 @@ import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Box from '@mui/material/Box';
 import { bookingFaqs } from '@/data/services';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 
 export default function Faq() {
   return (

@@ -103,7 +103,7 @@ export default function BookingDetail({ id, staff, members, editable, onClose, o
             </Box>
             <Typography sx={{ mt: 1, fontSize: 20, letterSpacing: '.12em' }}>{booking.serviceName}</Typography>
             <Typography sx={{ color: 'sky.muted' }}>
-              {show(booking.startLocal)}–{booking.endLocal.slice(11)}・{staffName(booking.staffId)}
+              {show(booking.startLocal)}{booking.sessionKind !== 'fixed' && `–${booking.endLocal.slice(11)}`}・{booking.sessionId ? `${booking.people} 人` : staffName(booking.staffId)}
             </Typography>
           </Box>
 
@@ -114,8 +114,9 @@ export default function BookingDetail({ id, staff, members, editable, onClose, o
             <dd>{booking.customer.phone ?? '—'}</dd>
             <dt>Email</dt>
             <dd style={{ wordBreak: 'break-all' }}>{booking.customer.email ?? '—'}</dd>
+            {booking.lineName && <><dt>LINE</dt><dd>{booking.lineName}</dd></>}
             <dt>金額</dt>
-            <dd>{formatMoney(booking.priceAmount, booking.currency)}</dd>
+            <dd>{booking.sessionId ? `${booking.priceText}${booking.priceAmount > 0 ? `，共 ${formatMoney(booking.priceAmount, booking.currency)}` : ''}` : formatMoney(booking.priceAmount, booking.currency)}</dd>
             <dt>來源</dt>
             <dd>{booking.source === 'public' ? '線上預約' : '後台'}</dd>
           </Box>
@@ -129,8 +130,8 @@ export default function BookingDetail({ id, staff, members, editable, onClose, o
                   {n.label}
                 </Button>
               ))}
-              {active && (
-                <Button size="small" onClick={() => setMoving({ start: booking.startLocal, staffId: booking.staffId })}>
+              {active && booking.staffId && (
+                <Button size="small" onClick={() => setMoving({ start: booking.startLocal, staffId: booking.staffId! })}>
                   改期
                 </Button>
               )}
@@ -148,7 +149,7 @@ export default function BookingDetail({ id, staff, members, editable, onClose, o
               />
               <TextField select label="員工" value={moving.staffId} onChange={(e) => setMoving({ ...moving, staffId: e.target.value })}>
                 {staff
-                  .filter((s) => s.serviceIds.includes(booking.serviceId) || s.id === booking.staffId)
+                  .filter((s) => (booking.serviceId !== null && s.serviceIds.includes(booking.serviceId)) || s.id === booking.staffId)
                   .map((s) => (
                     <MenuItem key={s.id} value={s.id}>
                       {s.displayName}

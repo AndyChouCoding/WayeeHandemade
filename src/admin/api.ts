@@ -1,3 +1,4 @@
+import type { SiteContentValue } from '@/server/site';
 import type { Currency, Role, StudioSettings as SettingsFields } from '@/shared';
 
 export type Me = { id: string; email: string; name: string; role: Role; studio: Studio };
@@ -70,9 +71,15 @@ export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' 
 export type Booking = {
   id: string;
   serviceName: string;
-  staffId: string;
+  /** Null for seats in a class session (`sessionId`). */
+  staffId: string | null;
+  sessionId: string | null;
+  sessionKind: 'fixed' | 'open' | 'market' | null;
+  people: number;
+  priceText: string;
+  lineName: string;
   customer: Pick<Customer, 'id' | 'name' | 'phone' | 'email'>;
-  serviceId: string;
+  serviceId: string | null;
   start: string;
   end: string;
   blockedStart: string;
@@ -184,7 +191,38 @@ export interface ContentEntry extends ContentInput {
   id: string; kind: ContentKind; status: 'draft' | 'published' | 'archived';
   images: AssetUrl[]; publishedAt: string | null; updatedAt: string;
 }
+/** Per person: a whole-number price, or free text when `priceAmount` is null. */
+export interface CourseInput {
+  slug: string; name: string; note: string; tags: string[]; description: string; duration: string; technique: string; audience: string; groupSize: string;
+  priceAmount: number | null; priceText: string; imageIds: string[]; wish: boolean; published: boolean;
+}
+export interface Course extends CourseInput { id: string; images: AssetUrl[] }
+export interface SessionInput {
+  kind: 'fixed' | 'open' | 'market'; courseId: string | null; title: string;
+  /** Local "YYYY-MM-DDTHH:MM" in the studio time zone. */
+  start: string; end: string;
+  capacity: number | null; reserved: number; priceAmount: number | null; priceText: string;
+  choices: { category: string; courseIds: string[] }[]; featured: boolean; note: string;
+}
+export interface ClassSession extends SessionInput { id: string; name: string; courseName: string | null; status: 'scheduled' | 'cancelled'; seats: number; booked: number }
+export type SessionDetail = ClassSession & { bookings: Booking[] };
+export interface SessionBookingInput {
+  start?: string; category?: string; courseId?: string; people: number; customer: { name: string; email?: string; phone?: string }; lineName: string; note: string; allowOverbook: boolean;
+}
+export type SiteDoc = { value: SiteContentValue; images: Record<string, string>; updatedAt: string | null };
 export const api = {
+  courses: () => request<Course[]>('GET', '/courses'),
+  saveCourse: (input: CourseInput, id?: string) => request<Course>(id ? 'PUT' : 'POST', `/courses${id ? `/${id}` : ''}`, input),
+  deleteCourse: (id: string) => request<void>('DELETE', `/courses/${id}`),
+  reorderCourses: (ids: string[]) => request<Course[]>('PUT', '/courses/order', { ids }),
+  sessions: (from: string, to: string) => request<ClassSession[]>('GET', `/sessions?from=${from}&to=${to}`),
+  session: (id: string) => request<SessionDetail>('GET', `/sessions/${id}`),
+  saveSession: (input: SessionInput, id?: string) => request<ClassSession>(id ? 'PUT' : 'POST', `/sessions${id ? `/${id}` : ''}`, input),
+  cancelSession: (id: string) => request<ClassSession>('POST', `/sessions/${id}/cancel`, {}),
+  deleteSession: (id: string) => request<void>('DELETE', `/sessions/${id}`),
+  bookSession: (id: string, input: SessionBookingInput) => request<SessionDetail>('POST', `/sessions/${id}/bookings`, input),
+  site: () => request<SiteDoc>('GET', '/site'),
+  saveSite: (doc: Pick<SiteDoc, 'value' | 'updatedAt'>) => request<SiteDoc>('PUT', '/site', doc),
   content: (kind: ContentKind) => request<ContentEntry[]>('GET', `/content/${kind}`),
   saveContent: (kind: ContentKind, input: ContentInput, id?: string) => request<ContentEntry>(id ? 'PUT' : 'POST', `/content/${kind}${id ? `/${id}` : ''}`, input),
   contentStatus: (kind: ContentKind, id: string, status: ContentEntry['status']) => request<ContentEntry>('PUT', `/content/${kind}/${id}/status`, { status }),

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: '隱私權政策' };
 // Draft wording: the studio must confirm it (and have it checked against the Personal Data Protection Act) before going live.
 const sections: [string, string[]][] = [
   ['蒐集的資料', [
-    '線上預約時，我們會蒐集您填寫的姓名、Email、電話（選填）、需求人數與留言，以及預約的課程與時段。',
+    '線上預約時，我們會蒐集您填寫的姓名、Email、電話（選填）、LINE 暱稱（選填）、人數與留言，以及預約的課程與時段。',
     '為了防止濫用，系統會短期記錄連線的 IP 位址與操作次數。',
     '以 LINE Pay 付款時，我們只保存付款金額、交易編號與付款狀態；信用卡等付款資訊由 LINE Pay 處理，本站不會取得。',
   ]],

@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import type { Service } from '@/data/services';
-import { fonts } from '@/theme/theme';
+import { fonts } from '@/theme/tokens';
 import { rowSx } from './rows';
 
 type Props = { service: Service; last?: boolean };

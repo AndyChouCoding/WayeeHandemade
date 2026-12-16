@@ -10,7 +10,9 @@ export type Staff = { id: string; displayName: string; title: string; serviceIds
 export type Slot = { staffId: string; start: string; end: string; startLocal: string };
 export type Availability = { timezone: string; slots: Slot[] };
 export type Booking = {
-  id: string; serviceName: string; staff: { id: string; displayName: string };
+  /** staff is null for seats in a class session. */
+  id: string; serviceName: string; staff: { id: string; displayName: string } | null;
+  session?: { kind: 'fixed' | 'open' | 'market' } | null; people?: number; priceText?: string;
   start: string; end: string; startLocal: string; endLocal: string;
   status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show' | 'awaiting_payment';
   priceAmount: number; currency: string; cancellable: boolean; cancelDeadlineLocal: string;
@@ -46,6 +48,8 @@ export function errorMessage(error: unknown, action: 'read' | 'book' | 'manage' 
     if (error.status === 404) return action === 'manage' ? '找不到預約，管理碼可能有誤或預約已結束。' : '目前尚未開放線上預約，請聯絡工作室。';
     if (error.code === 'CANCEL_CUTOFF_PASSED') return '已超過線上取消期限，請聯絡工作室。';
     if (error.code === 'BOOKING_NOT_ACTIVE') return '這筆預約已無法取消，請重新查詢最新狀態。';
+    if (error.code === 'SESSION_FULL') return '這個場次的座位剛剛被預約，剩餘名額不足。請調整人數或換個時段。';
+    if (error.code === 'SESSION_CLOSED') return '這個場次已停止線上預約，請選擇其他場次或用 LINE 詢問。';
     if (error.status === 409) return '這個時段剛被預約，請重新選擇可預約時段。';
     if (error.status === 400) return '資料格式不正確，請檢查姓名、Email 與預約內容。';
     if (error.code === 'NOT_CONFIGURED') return '線上預約尚未設定完成，請聯絡工作室。';

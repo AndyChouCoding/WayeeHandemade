@@ -12,21 +12,27 @@ import AuditLogs from './pages/AuditLogs';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
 import Calendar from './pages/calendar/Calendar';
+import Courses from './pages/Courses';
 import Customers from './pages/Customers';
 import Members from './pages/Members';
 import Overview from './pages/Overview';
 import Services from './pages/Services';
 import ContentPage from './pages/Content';
+import Sessions from './pages/Sessions';
 import Settings from './pages/Settings';
+import SitePage from './pages/Site';
 import StaffPage from './pages/Staff';
 import { PageNumberContext } from './components/SectionHeading';
 import { useSession } from './session';
 import { fonts } from './theme';
 
-type Page = 'posts' | 'products' | 'overview' | 'calendar' | 'customers' | 'services' | 'staff' | 'settings' | 'members' | 'audit';
+type Page = 'sessions' | 'courses' | 'site' | 'posts' | 'products' | 'overview' | 'calendar' | 'customers' | 'services' | 'staff' | 'settings' | 'members' | 'audit';
 /** The menu. A page shows when the member's role has `permission`; the API enforces it, this only hides what would fail. */
 const PAGES: { id: Page; label: string; permission: Permission }[] = [
   { id: 'overview', label: '商家資訊', permission: 'studio:read' },
+  { id: 'sessions', label: '場次', permission: 'schedule:read' },
+  { id: 'courses', label: '課程', permission: 'content:read' },
+  { id: 'site', label: '網站內容', permission: 'content:read' },
   { id: 'calendar', label: '預約', permission: 'booking:read' },
   { id: 'customers', label: '顧客', permission: 'customer:read' },
   { id: 'services', label: '服務', permission: 'booking-service:read' },
@@ -93,7 +99,7 @@ export default function App() {
 
   return (
     <>
-      <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 20, bgcolor: 'rgba(227,238,246,0.95)', borderBottom: 1, borderColor: 'sky.line' }}>
+      <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 20, bgcolor: 'rgba(247,243,238,0.96)', borderBottom: 1, borderColor: 'sky.line' }}>
         <Box sx={{ ...wrap, py: '14px', display: 'flex', alignItems: 'center', gap: { xs: 2, sm: 4 }, flexWrap: 'wrap' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '14px', mr: 'auto' }}>
             <Box component="img" src={logoUrl} alt="" sx={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover', border: 1, borderColor: 'sky.line' }} />
@@ -145,6 +151,9 @@ export default function App() {
       <Box component="main" sx={{ ...wrap, py: { xs: 5, sm: 8 } }}>
         <PageNumberContext value={pages.findIndex((p) => p.id === current) + 1}>
           {current === 'overview' && <Overview onRenamed={() => void reload()} />}
+          {current === 'sessions' && <Sessions />}
+          {current === 'courses' && <Courses />}
+          {current === 'site' && <SitePage />}
           {current === 'calendar' && <Calendar />}
           {current === 'customers' && <Customers />}
           {(current === 'posts' || current === 'products') && <ContentPage key={current} kind={current} />}
