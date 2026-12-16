@@ -60,19 +60,18 @@ e2e/                # Playwright
 
 ## 修改內容
 
-靜態文案、作品分類與商家資訊在 `src/data/`；商品、課程（預約服務）與文章由後台管理、存在資料庫：
+課程、場次、首頁、照片牆、老師、商品與文章由後台管理、存在資料庫；少量靜態資訊在 `src/data/`：
 
-- `site.ts` — 店名、地址、營業時間、社群連結、導覽列
-- `works.ts` — 作品與分類
+- `site.ts` — 店名、地址、營業時間、預設社群連結
 - `products.ts` / `shopInfo.ts` — 商品、分類、購物須知
 - `services.ts` — 常見問題與保留的舊版服務範例；首頁與預約頁的服務改由 API 取得
 - `posts.ts` — 日誌文章
 
 ## 設計系統
 
-設計稿的色彩、字體與斷點都集中在 `src/theme/theme.ts`：
+色彩與字體在 `src/theme/tokens.ts`（伺服器元件也可讀取），主題與斷點在 `src/theme/theme.ts`：
 
-- 色彩：`theme.palette.sky.*`（底色 `#E3EEF6`、文字 `#1E2833`、主色 `#2F4A63`、線條 `#B9CEDE`…），在 `sx` 中可寫成 `'sky.ink'`
+- 色彩：`theme.palette.sky.*`（底色 `#F7F3EE`、文字 `#37302D`、主色莓紅 `#A8454B`、線條 `#DDD0C6`…；沿用舊官網的暖色系，名稱保留原設計稿的 `sky`），在 `sx` 中可寫成 `'sky.ink'`
 - 字體：Noto Sans TC（內文）、Noto Serif TC（標題）、Cormorant Garamond（英文斜體）
 - Typography 變體：`idx`（段落序號）、`en`（英文副標）、`sectionTitle`（區塊標題）
 - 斷點：`sm` = 761px、`md` = 1001px，對應設計稿的 760px / 1000px

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handlePublicBooking } from '../src/server/routes/public.ts';
 import { clientIp } from '../src/server/http.ts';
+import { addMonths, monthGrid, sessionsOf, sessionWhen } from '../src/lib/classes.ts';
+import { openSlots, peakPeople } from '../src/shared/classes.ts';
 import { addDays, bookingNote, formatPrice, localDate } from '../src/lib/booking.ts';
 
 const request = (path, options) => new Request('http://localhost:3001/api/booking/' + path, options);
@@ -60,4 +62,25 @@ test('client IP comes from X-Forwarded-For only behind a trusted proxy, rightmos
   assert.equal(clientIp(req('198.51.100.7, 203.0.113.5, 10.0.0.2'), { TRUST_PROXY: 'true' }), '203.0.113.5');
   assert.equal(clientIp(req('198.51.100.7'), { VERCEL: '1' }), '198.51.100.7');
   assert.equal(clientIp(req('not-an-ip'), { TRUST_PROXY: 'true' }), 'unknown');
+});
+
+test('class calendar: month cells, month steps and session labels', () => {
+  const cells = monthGrid('2026-12');
+  assert.equal(cells.length % 7, 0);
+  assert.equal(cells.indexOf('2026-12-01'), 2, '1 December 2026 is a Tuesday');
+  assert.equal(cells.filter(Boolean).length, 31);
+  assert.equal(monthGrid('2028-02').filter(Boolean).length, 29);
+  assert.deepEqual([addMonths('2026-12', 1), addMonths('2027-01', -1)], ['2027-01', '2026-12']);
+  assert.equal(sessionWhen({ date: '2026-12-18', startTime: '19:30', endTime: null }), '12/18（五）19:30');
+  const s = (over) => ({ kind: 'fixed', state: 'open', courseSlug: 'a', choices: [], ...over });
+  assert.equal(sessionsOf([s({}), s({ state: 'closed' }), s({ courseSlug: 'b' }), s({ kind: 'open', courseSlug: null, choices: [{ category: 'x', works: [{ slug: 'a' }] }] })], 'a').length, 2);
+});
+test('classroom seats: the busiest moment counts, back-to-back classes do not add up', () => {
+  const at = (h, m = 0) => new Date(Date.UTC(2026, 0, 1, h, m));
+  const people = [{ start: at(10), end: at(12), people: 3 }, { start: at(11), end: at(13), people: 2 }, { start: at(13), end: at(14), people: 6 }];
+  assert.equal(peakPeople(people, at(10), at(11)), 3);
+  assert.equal(peakPeople(people, at(10), at(13)), 5);
+  assert.equal(peakPeople(people, at(13), at(14)), 6);
+  assert.equal(peakPeople(people, at(8), at(10)), 0);
+  assert.equal(openSlots(at(10), at(11)).length, 0);
 });
