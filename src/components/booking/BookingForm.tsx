@@ -20,7 +20,8 @@ const fieldSx = {
   '& .MuiInputBase-input': { py: '10px' },
   '& .MuiInput-underline:before': { borderBottomColor: 'sky.line' },
 };
-const menuProps = { select: { native: true } } as const;
+// Native selects show their empty option's text, so the label must not rest on top of it.
+const menuProps = { select: { native: true }, inputLabel: { shrink: true } } as const;
 
 export default function BookingForm({ catalog, preferredServiceId }: { catalog: Catalog; preferredServiceId?: string }) {
   const { tenant, services, staff } = catalog;
