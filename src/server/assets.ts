@@ -24,13 +24,12 @@ async function assertService(tx: Tx, id: string): Promise<void> {
   if (!service) throw notFound('Service not found');
 }
 
-/** Stores a verified image and records it. */
-export async function uploadImage(ctx: Ctx, kind: AssetKind, file: { bytes: Uint8Array; contentType: string }, serviceId: string | null = null): Promise<AssetUrl> {
+/** Stores a verified image and records it (`id` is given only by importers, to recognise it again). */
+export async function uploadImage(ctx: Ctx, kind: AssetKind, file: { bytes: Uint8Array; contentType: string }, serviceId: string | null = null, id: string = randomUUID()): Promise<AssetUrl> {
   if (!(IMAGE_TYPES as readonly string[]).includes(file.contentType)) throw badRequest('Only PNG, JPEG and WebP images are supported');
   if (file.bytes.length < 1 || file.bytes.length > MAX_IMAGE_BYTES) throw badRequest('Images must be between 1 byte and 4 MiB');
   if (!validSignature(file.contentType, file.bytes)) throw badRequest('The file is not a supported image');
   if (kind === 'service-image') await assertService(ctx.tx, serviceId!);
-  const id = randomUUID();
   const stored = await putObject(id, file.bytes, file.contentType);
   await ctx.tx.insert(assets).values({ id, kind, serviceId, objectKey: stored.key, url: stored.url, contentType: file.contentType, size: file.bytes.length });
   await audit(ctx, `${kind}.uploaded`, { type: 'asset', id }, serviceId ? { serviceId } : {});
